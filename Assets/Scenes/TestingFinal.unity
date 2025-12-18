@@ -552,6 +552,17 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 544646239726487123, guid: 5015746a2ec6fb14ba503c95d99bd168, type: 3}
   m_PrefabInstance: {fileID: 7368573943260044411}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &366931147 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4159139513678030560, guid: 5015746a2ec6fb14ba503c95d99bd168, type: 3}
+  m_PrefabInstance: {fileID: 7368573943260044411}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 366931145}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3679a770b26b8bec999019ad134baa2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MicrobeController
 --- !u!1 &402795593
 GameObject:
   m_ObjectHideFlags: 0
@@ -2042,8 +2053,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 80d7a7ea0996e576d93c6c2ef9cc1039, type: 2}
   - {fileID: 11400000, guid: 414067d9943b50e83ba56ae83c72e657, type: 2}
   - {fileID: 11400000, guid: 0383834f50cca3cb7907633c56f8ca88, type: 2}
-  testMicrobePrefab: {fileID: 0}
-  spawner: {fileID: 0}
+  testMicrobePrefab: {fileID: 366931147}
+  spawner: {fileID: 1097446704}
 --- !u!4 &1266579261
 Transform:
   m_ObjectHideFlags: 0
@@ -3501,6 +3512,6 @@ SceneRoots:
   - {fileID: 1143548672}
   - {fileID: 824633318}
   - {fileID: 1634917042}
-  - {fileID: 1097446705}
   - {fileID: 7368573943260044411}
+  - {fileID: 1097446705}
   - {fileID: 1266579261}

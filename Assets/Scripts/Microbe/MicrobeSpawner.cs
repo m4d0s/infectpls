@@ -18,13 +18,14 @@ public class MicrobeSpawner : MonoBehaviour
         while (true)
         {
             yield return new WaitForSeconds(spawnInterval);
-            
-            if (DocumentManager.Instance != null) // Проверяем что предыдущий микроб обработан
+
+            if (DocumentManager.Instance.CurrentMicrobe == null)
             {
                 SpawnRandomMicrobe();
             }
         }
     }
+
     
     private void SpawnRandomMicrobe()
     {

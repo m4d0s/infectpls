@@ -6,6 +6,11 @@ public class MicrobeData : ScriptableObject
 {
     public string microbeName;
     public MicrobeType type;
+
+    [Header("DNA")]
+    public string passportDNA;
+    public string realDNA;
+
     
     [Header("Appearance")]
     public Color color = Color.white;

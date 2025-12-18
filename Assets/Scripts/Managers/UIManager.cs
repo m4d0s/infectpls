@@ -35,6 +35,16 @@ public class UIManager : MonoBehaviour
     
     private MicrobeController currentMicrobe;
     private Coroutine showButtonsCoroutine;
+
+    [Header("Special Day UI")]
+    public GameObject specialDayPanel;
+    public TextMeshProUGUI specialDayText;
+    public Button specialDayConfirmButton;
+
+
+    [Header("DNA UI")]
+    public Button checkDNAButton; // Привязать в инспекторе
+
     
     private void Awake()
     {
@@ -68,7 +78,48 @@ public class UIManager : MonoBehaviour
         questionAppearanceButton.GetComponentInChildren<TextMeshProUGUI>().text = "У вас странный вид...";
         approveImmediatelyButton.GetComponentInChildren<TextMeshProUGUI>().text = "Проходите";
         rejectImmediatelyButton.GetComponentInChildren<TextMeshProUGUI>().text = "Отказать";
+    
+        checkDNAButton.onClick.AddListener(OnCheckDNA);
+        checkDNAButton.GetComponentInChildren<TextMeshProUGUI>().text = "Проверить ДНК";
+
+        specialDayPanel.SetActive(false);
+        specialDayConfirmButton.onClick.AddListener(() =>
+        {
+            specialDayPanel.SetActive(false);
+        });
+
     }
+
+    private void OnCheckDNA()
+    {
+        responsePanel.SetActive(false);
+
+        bool dnaMatch = DocumentManager.Instance.CheckDNA(currentMicrobe.data);
+
+        List<DialogueLine> result = new List<DialogueLine>();
+
+        if (dnaMatch)
+        {
+            result.Add(new DialogueLine {
+                text = "ДНК совпадает. Нарушений не обнаружено.",
+                mood = DialogueMood.Friendly
+            });
+        }
+        else
+        {
+            result.Add(new DialogueLine {
+                text = "ДНК НЕ совпадает! Обнаружена подмена.",
+                mood = DialogueMood.Angry
+            });
+        }
+
+        DialogueManager.Instance.StartDialogue(
+            currentMicrobe.data,
+            result,
+            () => ShowPlayerResponseOptions(currentMicrobe)
+        );
+    }
+
 
     // ПРОСТОЙ МЕТОД ДЛЯ ПОКАЗА ВАРИАНТОВ ОТВЕТА
     public void ShowPlayerResponseOptions(MicrobeController microbe)
@@ -77,6 +128,13 @@ public class UIManager : MonoBehaviour
         responsePanel.SetActive(true);
         // Больше не нужно настраивать кнопки каждый раз!
     }
+    
+    public void ShowSpecialDayWarning(string text)
+    {
+        specialDayText.text = text;
+        specialDayPanel.SetActive(true);
+    }
+
 
     // === ОБРАБОТЧИКИ КНОПОК ИГРОКА ===
     
@@ -151,10 +209,11 @@ public class UIManager : MonoBehaviour
 
     private IEnumerator ShowDocumentActionsAfterDelay(float delay)
     {
-        documentActionsPanel.SetActive(true);
         yield return new WaitForSeconds(delay);
+        documentActionsPanel.SetActive(true);
         responsePanel.SetActive(true);
     }
+
     
     private void OnAskAdditionalDocuments()
     {
