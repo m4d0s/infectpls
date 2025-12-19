@@ -3,14 +3,31 @@ using UnityEngine;
 public class MicrobeController : MonoBehaviour
 {
     public MicrobeData data;
+    [SerializeField] private SpriteRenderer spriteRenderer;
     private Vector3 targetPosition;
     private bool isMoving = true;
     
     public void Initialize(MicrobeData microbeData)
     {
         data = microbeData;
-        GetComponent<SpriteRenderer>().color = data.color;
+        if (spriteRenderer == null)
+        {
+            spriteRenderer = GetComponent<SpriteRenderer>();
+        }
+
+        if (spriteRenderer == null)
+        {
+            spriteRenderer = GetComponentInChildren<SpriteRenderer>(true);
+        }
+
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = data.color;
+            spriteRenderer.sprite = data.worldSprite != null ? data.worldSprite : data.appearance;
+        }
         targetPosition = new Vector3(0, 0, 0);
+        gameObject.SetActive(true);
+        isMoving = true;
     }
     
     private void Update()
@@ -32,12 +49,18 @@ public class MicrobeController : MonoBehaviour
         if (data.greetingDialogues != null && data.greetingDialogues.Count > 0)
         {
             // ИСПРАВЛЕНИЕ: передаем data (MicrobeData), а не this (MicrobeController)
+            if (DialogueManager.Instance == null)
+            {
+                OnDialogueComplete();
+                return;
+            }
+
             DialogueManager.Instance.StartDialogue(data, data.greetingDialogues, OnDialogueComplete);
         }
         else
         {
-            // Если нет специального диалога, сразу показываем документы
-            DocumentManager.Instance.SetCurrentMicrobe(this);
+            // Если нет специального диалога, сразу показываем варианты ответов игрока
+            OnDialogueComplete();
         }
     }
     
@@ -67,13 +90,15 @@ public class MicrobeController : MonoBehaviour
     {
         targetPosition = new Vector3(5, 0, 0);
         isMoving = true;
-        Destroy(gameObject, 2f);
+        gameObject.SetActive(false);
+        // Destroy(gameObject, 2f);
     }
     
     private void MoveToQuarantine()
     {
         targetPosition = new Vector3(-5, 0, 0);
         isMoving = true;
-        Destroy(gameObject, 2f);
+        gameObject.SetActive(false);
+        // Destroy(gameObject, 2f);
     }
 }

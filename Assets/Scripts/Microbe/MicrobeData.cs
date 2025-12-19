@@ -17,6 +17,9 @@ public class MicrobeData : ScriptableObject
     public int limbCount = 4;
     public bool hasMembrane = true;
     public Sprite appearance;
+
+    public Sprite worldSprite;
+    public Sprite dialogueIcon;
     
     [Header("Required Documents")]
     public bool needsPassport = true;
@@ -39,6 +42,10 @@ public class MicrobeData : ScriptableObject
     public bool hasVaccineCertificate;
     public bool hasSpecialPass;
     public bool hasExtraFakeDocument;
+
+    public Sprite passportDocumentIcon;
+    public Sprite vaccineCertificateDocumentIcon;
+    public Sprite specialPassDocumentIcon;
 
     [Header("Dialogue System")]
     public List<DialogueLine> greetingDialogues;

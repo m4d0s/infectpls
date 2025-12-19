@@ -14,10 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MicrobeData
   microbeName: Bacterius Simplicus
   type: 0
+  passportDNA: 
+  realDNA: 
   color: {r: 0.18681996, g: 0.1318975, b: 0.7169812, a: 0}
   limbCount: 6
   hasMembrane: 1
-  appearance: {fileID: 0}
+  appearance: {fileID: -3562587107846329840, guid: 0cd013f25268de6aaad4ee3e041d1eaf, type: 3}
+  worldSprite: {fileID: -3562587107846329840, guid: 0cd013f25268de6aaad4ee3e041d1eaf, type: 3}
+  dialogueIcon: {fileID: -3562587107846329840, guid: 0cd013f25268de6aaad4ee3e041d1eaf, type: 3}
   needsPassport: 1
   needsVaccineCertificate: 0
   needsSpecialPass: 0
@@ -31,8 +35,11 @@ MonoBehaviour:
   passportName: 
   passportID: 
   hasVaccineCertificate: 0
-  hasSpecialPass: 0
+  hasSpecialPass: 1
   hasExtraFakeDocument: 0
+  passportDocumentIcon: {fileID: -3562587107846329840, guid: 0cd013f25268de6aaad4ee3e041d1eaf, type: 3}
+  vaccineCertificateDocumentIcon: {fileID: -3562587107846329840, guid: 0cd013f25268de6aaad4ee3e041d1eaf, type: 3}
+  specialPassDocumentIcon: {fileID: -3562587107846329840, guid: 0cd013f25268de6aaad4ee3e041d1eaf, type: 3}
   greetingDialogues:
   - text: "\u043F\u0440\u0438\u0432\u0435\u0442 \u043F\u0440\u0438\u0432\u0435\u0442"
     mood: 1

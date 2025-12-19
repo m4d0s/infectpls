@@ -11,11 +11,9 @@ public class GameManager : MonoBehaviour
     
     [Header("Game State")]
     public int currentDay = 1;
-    public int score = 0;
+    public int health = 100;
     public int mistakes = 0;
     public float timeLimit = 120f;
-
-    public int maxMistakes = 3;
 
     private void Awake()
     {
@@ -32,30 +30,36 @@ public class GameManager : MonoBehaviour
     
     public void ApproveMicrobe()
     {
-        score += 10;
-        UIManager.Instance.UpdateScore(score);
-        Debug.Log("Microbe approved! Score: " + score);
+        int damage = 10;
+        if (isSpecialDay) damage *= 2;
+        if (health < 100){
+            health = health + damage - health % 100;
+        }
+        UIManager.Instance.UpdateScore(health);
+        Debug.Log("Microbe approved! Score: " + health);
     }
     
     public void RejectMicrobe()
     {
-        score += 5;
-        UIManager.Instance.UpdateScore(score);
-        Debug.Log("Microbe rejected! Score: " + score);
+        int damage = 5;
+        if (isSpecialDay) damage *= 2;
+        if (health < 100){
+            health = health + damage - health % 100;
+        }
+        UIManager.Instance.UpdateScore(health);
+        Debug.Log("Microbe rejected! Score: " + health);
     }
     
     public void MakeMistake()
     {
         mistakes++;
-        if (isSpecialDay) mistakes++;
 
         UIManager.Instance.UpdateMistakes(mistakes);
         Debug.Log("Mistake made! Total: " + mistakes);
 
-        if (mistakes >= maxMistakes)
+        if (health <= 0)
         {
             Debug.Log("Конец игры! Организм погиб.");
-            // Здесь можно вызвать метод конца дня/игры
         }
     }
 
@@ -65,7 +69,6 @@ public class GameManager : MonoBehaviour
         isSpecialDay = false;
         specialDayRuleText = "";
 
-        // Пример: каждый 3-й день — спешл
         if (dayNumber == 3 || dayNumber == 6)
         {
             isSpecialDay = true;

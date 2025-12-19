@@ -18,6 +18,10 @@ public class UIManager : MonoBehaviour
     public Image microbePhoto;
     public TextMeshProUGUI microbeNameText;
     public TextMeshProUGUI microbeTypeText;
+
+    public Image passportDocumentIconImage;
+    public Image vaccineCertificateDocumentIconImage;
+    public Image specialPassDocumentIconImage;
     
     [Header("Document Action Buttons")]
     public GameObject documentActionsPanel;
@@ -125,6 +129,7 @@ public class UIManager : MonoBehaviour
     public void ShowPlayerResponseOptions(MicrobeController microbe)
     {
         currentMicrobe = microbe;
+        DocumentManager.Instance.SetCurrentMicrobe(microbe);
         responsePanel.SetActive(true);
         // Больше не нужно настраивать кнопки каждый раз!
     }
@@ -195,10 +200,28 @@ public class UIManager : MonoBehaviour
         documentPanel.SetActive(true);
         documentActionsPanel.SetActive(false);
         responsePanel.SetActive(false);
-        
-        microbePhoto.sprite = data.appearance;
+
+        microbePhoto.sprite = data.passportPhoto != null ? data.passportPhoto : (data.appearance != null ? data.appearance : null);
         microbeNameText.text = data.microbeName;
         microbeTypeText.text = data.type.ToString();
+
+        if (passportDocumentIconImage != null)
+        {
+            passportDocumentIconImage.sprite = data.passportDocumentIcon;
+            passportDocumentIconImage.gameObject.SetActive(data.needsPassport);
+        }
+
+        if (vaccineCertificateDocumentIconImage != null)
+        {
+            vaccineCertificateDocumentIconImage.sprite = data.vaccineCertificateDocumentIcon;
+            vaccineCertificateDocumentIconImage.gameObject.SetActive(data.needsVaccineCertificate);
+        }
+
+        if (specialPassDocumentIconImage != null)
+        {
+            specialPassDocumentIconImage.sprite = data.specialPassDocumentIcon;
+            specialPassDocumentIconImage.gameObject.SetActive(data.needsSpecialPass);
+        }
         
         DocumentManager.Instance.SetCurrentMicrobe(currentMicrobe);
         

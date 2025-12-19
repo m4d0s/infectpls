@@ -24,22 +24,41 @@ public class DialogueManager : MonoBehaviour
     
     private void Awake()
     {
-        if (Instance == null)
-            Instance = this;
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
             
         currentDialogue = new Queue<DialogueLine>();
+
+        if (dialoguePanel == null)
+        {
+            Debug.LogError("DialogueManager: dialoguePanel не назначен в инспекторе. Диалоги будут пропущены.");
+            return;
+        }
+
         dialoguePanel.SetActive(false);
     }
     
     public void StartDialogue(MicrobeData microbeData, List<DialogueLine> dialogue, System.Action onComplete = null)
     {
+        if (dialoguePanel == null || dialogueText == null || speakerName == null || speakerIcon == null)
+        {
+            Debug.LogError("DialogueManager: UI ссылки не назначены в инспекторе. Диалог пропущен.");
+            onComplete?.Invoke();
+            return;
+        }
+
         currentDialogue.Clear();
         onDialogueComplete = onComplete;
         dialoguePanel.SetActive(true);
         
         // Настройка внешнего вида
         speakerName.text = microbeData.microbeName;
-        speakerIcon.sprite = microbeData.appearance;
+        speakerIcon.sprite = microbeData.dialogueIcon != null ? microbeData.dialogueIcon : microbeData.appearance;
         
         foreach (DialogueLine line in dialogue)
         {
@@ -94,6 +113,7 @@ public class DialogueManager : MonoBehaviour
             case DialogueMood.Nervous: dialogueText.color = Color.yellow; break;
             case DialogueMood.Happy: dialogueText.color = Color.cyan; break;
             case DialogueMood.Suspicious: dialogueText.color = Color.magenta; break;
+            case DialogueMood.Neutral: dialogueText.color = Color.black; break;
             default: dialogueText.color = Color.white; break;
         }
     }
@@ -107,7 +127,7 @@ public class DialogueManager : MonoBehaviour
     
     private void Update()
     {
-        if (dialoguePanel.activeInHierarchy && Input.GetMouseButtonDown(0))
+        if (dialoguePanel != null && dialoguePanel.activeInHierarchy && Input.GetMouseButtonDown(0))
         {
             DisplayNextSentence();
         }

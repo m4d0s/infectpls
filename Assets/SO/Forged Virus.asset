@@ -14,11 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MicrobeData
   microbeName: Virulentus Suspicious
   type: 1
+  passportDNA: 
+  realDNA: 
   color: {r: 0.7176471, g: 0.13333333, b: 0.2787439, a: 0}
   limbCount: 4
   hasMembrane: 0
-  appearance: {fileID: 0}
-  needsPassport: 1
+  appearance: {fileID: -592309330745902943, guid: 1dc991d59f5ef079fab6f160db1d082f, type: 3}
+  worldSprite: {fileID: -592309330745902943, guid: 1dc991d59f5ef079fab6f160db1d082f, type: 3}
+  dialogueIcon: {fileID: -592309330745902943, guid: 1dc991d59f5ef079fab6f160db1d082f, type: 3}
+  needsPassport: 0
   needsVaccineCertificate: 1
   needsSpecialPass: 0
   isDangerous: 1
@@ -33,6 +37,9 @@ MonoBehaviour:
   hasVaccineCertificate: 0
   hasSpecialPass: 0
   hasExtraFakeDocument: 0
+  passportDocumentIcon: {fileID: -592309330745902943, guid: 1dc991d59f5ef079fab6f160db1d082f, type: 3}
+  vaccineCertificateDocumentIcon: {fileID: -592309330745902943, guid: 1dc991d59f5ef079fab6f160db1d082f, type: 3}
+  specialPassDocumentIcon: {fileID: -592309330745902943, guid: 1dc991d59f5ef079fab6f160db1d082f, type: 3}
   greetingDialogues:
   - text: "\u0437\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439\u0442\u0435,
       \u0432\u043E\u0442 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B"

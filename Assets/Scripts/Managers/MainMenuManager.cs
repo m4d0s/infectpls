@@ -15,6 +15,8 @@ public class MainMenuManager : MonoBehaviour
 
     public void ContinueGame()
     {
+        PlayerPrefs.SetInt("HasSave", 1);
+        Debug.Log("Continue game");
         SceneManager.LoadScene("Game");
     }
 
@@ -22,17 +24,31 @@ public class MainMenuManager : MonoBehaviour
     public void NewGame()
     {
         PlayerPrefs.DeleteAll();
-        SceneManager.LoadScene("Game"); // сцена игры
+        SceneManager.LoadScene("Game"); // Game scene
     }
 
     public void OpenSaves()
     {
-        Debug.Log("Открыть меню сохранений");
+        Debug.Log("Open save menu");
+        
+        // TODO: Load saves scene
+        SceneManager.LoadScene("Saves");
     }
 
     public void OpenSettings()
     {
-        Debug.Log("Открыть настройки");
+        Debug.Log("Open settings");
+            
+        // TODO: Load settings scene
+        
+        SceneManager.LoadScene("Settings");
+    }
+
+    public void OpenLibrary()
+    {
+        Debug.Log("Open library");
+        // TODO: Load library scene
+        SceneManager.LoadScene("Library");
     }
 
     public void ExitGame()
