@@ -34,7 +34,7 @@ public class MicrobeController : MonoBehaviour
     {
         if (isMoving)
         {
-            transform.position = Vector3.MoveTowards(transform.position, targetPosition, 2f * Time.deltaTime);
+            transform.position = Vector3.MoveTowards(transform.position, targetPosition, 4f * Time.deltaTime);
             
             if (Vector3.Distance(transform.position, targetPosition) < 0.1f)
             {

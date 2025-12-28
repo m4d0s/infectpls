@@ -12,6 +12,40 @@ public class UIManager : MonoBehaviour
     public TextMeshProUGUI scoreText;
     public TextMeshProUGUI mistakesText;
     public TextMeshProUGUI dayText;
+
+    [Header("Health UI")]
+    public Slider healthSlider;
+    public int maxHealth = 100;
+
+    [Header("Day/Time UI")]
+    public int timerStartsAtDay = 5;
+    private int currentDayNumber = 1;
+    private float lastSecondsRemaining;
+    private int lastBacteriaCounterValue;
+
+    private bool IsTimerDay(int dayNumber)
+    {
+        return dayNumber % 2 == 0;
+    }
+
+    private void RefreshDayInfoText()
+    {
+        if (dayText == null)
+            return;
+
+        if (IsTimerDay(currentDayNumber))
+        {
+            float clampedSeconds = Mathf.Max(0f, lastSecondsRemaining);
+            int minutes = Mathf.FloorToInt(clampedSeconds / 60f);
+            float secondsTotal = clampedSeconds - minutes * 60f;
+            int seconds = Mathf.FloorToInt(secondsTotal);
+            int tenths = Mathf.FloorToInt((secondsTotal - seconds) * 10f);
+            dayText.text = $"Day: {currentDayNumber}\nTime: {minutes:00}:{seconds:00}.{tenths:0}\nBacteria: {Mathf.Max(0, lastBacteriaCounterValue)}";
+            return;
+        }
+
+        dayText.text = $"Day: {currentDayNumber}\nBacteria: {Mathf.Max(0, lastBacteriaCounterValue)}";
+    }
     
     [Header("Document Check UI")]
     public GameObject documentPanel;
@@ -28,6 +62,7 @@ public class UIManager : MonoBehaviour
     public Button askAdditionalDocumentsButton;
     public Button approveButton;
     public Button rejectButton;
+    public Button checkDNAButton;
     
     [Header("Player Response UI")]
     public GameObject responsePanel;
@@ -46,8 +81,9 @@ public class UIManager : MonoBehaviour
     public Button specialDayConfirmButton;
 
 
-    [Header("DNA UI")]
-    public Button checkDNAButton; // Привязать в инспекторе
+    [Header("Pause UI")]
+    public GameObject pauseButton;
+    public Button pauseMenuButton;
 
     
     private void Awake()
@@ -58,9 +94,22 @@ public class UIManager : MonoBehaviour
     
     private void Start()
     {
-        UpdateScore(0);
-        UpdateMistakes(0);
-        UpdateDay(1);
+        UpdateScore(GameManager.Instance != null ? GameManager.Instance.health : 0);
+        UpdateMistakes(GameManager.Instance != null ? GameManager.Instance.mistakes : 0);
+        UpdateDay(GameManager.Instance != null ? GameManager.Instance.currentDay : 1);
+
+        if (GameManager.Instance != null)
+        {
+            if (IsTimerDay(GameManager.Instance.currentDay))
+            {
+                UpdateTime(GameManager.Instance.timeLimit);
+                UpdateMicrobeCounter(GameManager.Instance.microbesProcessed);
+            }
+            else
+            {
+                UpdateMicrobeCounter(GameManager.Instance.microbesRemaining);
+            }
+        }
         
         documentPanel.SetActive(false);
         documentActionsPanel.SetActive(false);
@@ -78,7 +127,7 @@ public class UIManager : MonoBehaviour
         rejectImmediatelyButton.onClick.AddListener(OnRejectImmediately);
         
         // Устанавливаем текст кнопок ОДИН РАЗ
-        askDocumentsButton.GetComponentInChildren<TextMeshProUGUI>().text = "Предъявите документы";
+        askDocumentsButton.GetComponentInChildren<TextMeshProUGUI>().text = "Документы";
         questionAppearanceButton.GetComponentInChildren<TextMeshProUGUI>().text = "У вас странный вид...";
         approveImmediatelyButton.GetComponentInChildren<TextMeshProUGUI>().text = "Проходите";
         rejectImmediatelyButton.GetComponentInChildren<TextMeshProUGUI>().text = "Отказать";
@@ -86,10 +135,20 @@ public class UIManager : MonoBehaviour
         checkDNAButton.onClick.AddListener(OnCheckDNA);
         checkDNAButton.GetComponentInChildren<TextMeshProUGUI>().text = "Проверить ДНК";
 
+        // Настройка кнопки паузы
+        if (pauseMenuButton != null)
+        {
+            pauseMenuButton.onClick.AddListener(() => InGameMenuManager.Instance?.TogglePause());
+        }
+
         specialDayPanel.SetActive(false);
         specialDayConfirmButton.onClick.AddListener(() =>
         {
             specialDayPanel.SetActive(false);
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ConfirmSpecialDay();
+            }
         });
 
     }
@@ -97,6 +156,12 @@ public class UIManager : MonoBehaviour
     private void OnCheckDNA()
     {
         responsePanel.SetActive(false);
+
+        if (DocumentManager.Instance == null || currentMicrobe?.data == null)
+        {
+            Debug.LogError("DocumentManager или currentMicrobe отсутствуют!");
+            return;
+        }
 
         bool dnaMatch = DocumentManager.Instance.CheckDNA(currentMicrobe.data);
 
@@ -117,11 +182,19 @@ public class UIManager : MonoBehaviour
             });
         }
 
-        DialogueManager.Instance.StartDialogue(
-            currentMicrobe.data,
-            result,
-            () => ShowPlayerResponseOptions(currentMicrobe)
-        );
+        if (DialogueManager.Instance != null)
+        {
+            DialogueManager.Instance.StartDialogue(
+                currentMicrobe.data,
+                result,
+                () => ShowPlayerResponseOptions(currentMicrobe)
+            );
+        }
+        else
+        {
+            Debug.LogError("DialogueManager отсутствует!");
+            ShowPlayerResponseOptions(currentMicrobe);
+        }
     }
 
 
@@ -129,7 +202,10 @@ public class UIManager : MonoBehaviour
     public void ShowPlayerResponseOptions(MicrobeController microbe)
     {
         currentMicrobe = microbe;
-        DocumentManager.Instance.SetCurrentMicrobe(microbe);
+        if (DocumentManager.Instance != null)
+        {
+            DocumentManager.Instance.SetCurrentMicrobe(microbe);
+        }
         responsePanel.SetActive(true);
         // Больше не нужно настраивать кнопки каждый раз!
     }
@@ -147,11 +223,18 @@ public class UIManager : MonoBehaviour
     {
         responsePanel.SetActive(false);
         
-        if (currentMicrobe.data.whenAskedForDocuments != null && currentMicrobe.data.whenAskedForDocuments.Count > 0)
+        if (currentMicrobe?.data?.whenAskedForDocuments != null && currentMicrobe.data.whenAskedForDocuments.Count > 0)
         {
-            DialogueManager.Instance.StartDialogue(currentMicrobe.data, currentMicrobe.data.whenAskedForDocuments, () => {
+            if (DialogueManager.Instance != null)
+            {
+                DialogueManager.Instance.StartDialogue(currentMicrobe.data, currentMicrobe.data.whenAskedForDocuments, () => {
+                    ShowDocuments(currentMicrobe.data);
+                });
+            }
+            else
+            {
                 ShowDocuments(currentMicrobe.data);
-            });
+            }
         }
         else
         {
@@ -163,11 +246,18 @@ public class UIManager : MonoBehaviour
     {
         responsePanel.SetActive(false);
         
-        if (currentMicrobe.data.whenQuestioned != null && currentMicrobe.data.whenQuestioned.Count > 0)
+        if (currentMicrobe?.data?.whenQuestioned != null && currentMicrobe.data.whenQuestioned.Count > 0)
         {
-            DialogueManager.Instance.StartDialogue(currentMicrobe.data, currentMicrobe.data.whenQuestioned, () => {
+            if (DialogueManager.Instance != null)
+            {
+                DialogueManager.Instance.StartDialogue(currentMicrobe.data, currentMicrobe.data.whenQuestioned, () => {
+                    ShowPlayerResponseOptions(currentMicrobe);
+                });
+            }
+            else
+            {
                 ShowPlayerResponseOptions(currentMicrobe);
-            });
+            }
         }
         else
         {
@@ -175,22 +265,35 @@ public class UIManager : MonoBehaviour
             {
                 new DialogueLine { text = "Это моя естественная форма!", mood = DialogueMood.Nervous }
             };
-            DialogueManager.Instance.StartDialogue(currentMicrobe.data, defaultResponse, () => {
+            if (DialogueManager.Instance != null)
+            {
+                DialogueManager.Instance.StartDialogue(currentMicrobe.data, defaultResponse, () => {
+                    ShowPlayerResponseOptions(currentMicrobe);
+                });
+            }
+            else
+            {
                 ShowPlayerResponseOptions(currentMicrobe);
-            });
+            }
         }
     }
     
     private void OnApproveImmediately()
     {
         responsePanel.SetActive(false);
-        DocumentManager.Instance.ApproveCurrentMicrobe();
+        if (DocumentManager.Instance != null)
+        {
+            DocumentManager.Instance.ApproveCurrentMicrobe();
+        }
     }
     
     private void OnRejectImmediately()
     {
         responsePanel.SetActive(false);
-        DocumentManager.Instance.RejectCurrentMicrobe();
+        if (DocumentManager.Instance != null)
+        {
+            DocumentManager.Instance.RejectCurrentMicrobe();
+        }
     }
 
     // === МЕТОДЫ ДЛЯ ДОКУМЕНТОВ ===
@@ -223,7 +326,10 @@ public class UIManager : MonoBehaviour
             specialPassDocumentIconImage.gameObject.SetActive(data.needsSpecialPass);
         }
         
-        DocumentManager.Instance.SetCurrentMicrobe(currentMicrobe);
+        if (DocumentManager.Instance != null)
+        {
+            DocumentManager.Instance.SetCurrentMicrobe(currentMicrobe);
+        }
         
         if (showButtonsCoroutine != null)
             StopCoroutine(showButtonsCoroutine);
@@ -247,23 +353,36 @@ public class UIManager : MonoBehaviour
             new DialogueLine { text = "Каких ещё документов? У меня есть только паспорт!", mood = DialogueMood.Nervous }
         };
         
-        DialogueManager.Instance.StartDialogue(currentMicrobe.data, response, () => {
+        if (DialogueManager.Instance != null)
+        {
+            DialogueManager.Instance.StartDialogue(currentMicrobe.data, response, () => {
+                ShowPlayerResponseOptions(currentMicrobe);
+            });
+        }
+        else
+        {
             ShowPlayerResponseOptions(currentMicrobe);
-        });
+        }
     }
     
     private void OnApproveFromDocuments()
     {
         documentPanel.SetActive(false);
         documentActionsPanel.SetActive(false);
-        DocumentManager.Instance.ApproveCurrentMicrobe();
+        if (DocumentManager.Instance != null)
+        {
+            DocumentManager.Instance.ApproveCurrentMicrobe();
+        }
     }
     
     private void OnRejectFromDocuments()
     {
         documentPanel.SetActive(false);
         documentActionsPanel.SetActive(false);
-        DocumentManager.Instance.RejectCurrentMicrobe();
+        if (DocumentManager.Instance != null)
+        {
+            DocumentManager.Instance.RejectCurrentMicrobe();
+        }
     }
     
     public void HideDocuments()
@@ -278,19 +397,69 @@ public class UIManager : MonoBehaviour
             showButtonsCoroutine = null;
         }
     }
-    
+
     public void UpdateScore(int score)
     {
         scoreText.text = $"Score: {score}";
+
+        if (healthSlider == null)
+            healthSlider = FindFirstObjectByType<Slider>();
+
+        if (healthSlider != null)
+        {
+            healthSlider.minValue = 0f;
+            healthSlider.maxValue = maxHealth;
+            healthSlider.value = Mathf.Clamp(score, 0, maxHealth);
+        }
     }
-    
+
     public void UpdateMistakes(int mistakes)
     {
-        mistakesText.text = $"Mistakes: {mistakes}/3";
+        mistakesText.text = $"Mistakes: {mistakes}";
     }
-    
+
     public void UpdateDay(int day)
     {
-        dayText.text = $"Day: {day}";
+        currentDayNumber = day;
+        RefreshDayInfoText();
+    }
+
+    public void UpdateMicrobeCounter(int remaining)
+    {
+        lastBacteriaCounterValue = remaining;
+        RefreshDayInfoText();
+    }
+
+    public void UpdateTime(float secondsRemaining)
+    {
+        lastSecondsRemaining = secondsRemaining;
+        RefreshDayInfoText();
+    }
+
+    public bool IsPlayerInActivePhase()
+    {
+        // Активная фаза: диалог идёт ИЛИ панель ответов игрока активна
+        return (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive()) 
+               || (responsePanel != null && responsePanel.activeInHierarchy);
+    }
+
+    private void Update()
+    {
+        // Ищем зависимости, если они еще не установлены
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        
+        // Вызываем основную логику если нужно
+        // (здесь можно добавить дополнительную логику)
+    }
+    
+    public void SetPauseButtonActive(bool active)
+    {
+        if (pauseButton != null)
+        {
+            pauseButton.SetActive(active);
+        }
     }
 }
