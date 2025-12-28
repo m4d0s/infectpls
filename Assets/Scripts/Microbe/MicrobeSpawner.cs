@@ -6,15 +6,24 @@ public class MicrobeSpawner : MonoBehaviour
     [Header("Spawn Settings")]
     public GameObject microbePrefab;
     public MicrobeData[] possibleMicrobes;
-    public float spawnInterval = 5f;
+    public float spawnInterval = 2f;
     public Transform microbeSpawnPoint;
     public Vector3 fallbackSpawnPosition = new Vector3(-8f, 0f, 0f);
+    
+    [Header("Generation Settings")]
+    public bool useGenerationSystem = false;
+    public MicrobeGenerationTemplate generationTemplate;
+    public bool preferGeneratedMicrobes = true;
+    public float generatedMicrobeProbability = 0.7f;
 
     private bool hasLoggedMissingDocumentManager;
     
     private void Start()
     {
         StartCoroutine(SpawnMicrobes());
+
+        if (GameManager.Instance != null && (GameManager.Instance.isGameOver || GameManager.Instance.isDayOver))
+            return;
 
         if (DocumentManager.Instance != null && DocumentManager.Instance.CurrentMicrobe == null)
         {
@@ -27,6 +36,9 @@ public class MicrobeSpawner : MonoBehaviour
         while (true)
         {
             yield return new WaitForSeconds(spawnInterval);
+
+            if (GameManager.Instance != null && (GameManager.Instance.isGameOver || GameManager.Instance.isDayOver))
+                continue;
 
             if (DocumentManager.Instance == null)
             {
@@ -49,15 +61,6 @@ public class MicrobeSpawner : MonoBehaviour
     private void SpawnRandomMicrobe()
     {
         if (microbePrefab == null) return;
-        if (possibleMicrobes == null || possibleMicrobes.Length == 0) return;
-
-        if (microbePrefab.scene.IsValid())
-        {
-            Debug.LogError("MicrobeSpawner: microbePrefab указывает на объект СЦЕНЫ, а не на prefab asset. Создай prefab в Project и назначь его в поле microbePrefab.");
-        }
-        
-        int randomIndex = Random.Range(0, possibleMicrobes.Length);
-        MicrobeData randomData = possibleMicrobes[randomIndex];
 
         Vector3 spawnPosition = microbeSpawnPoint != null ? microbeSpawnPoint.position : fallbackSpawnPosition;
         spawnPosition.z = 0f;
@@ -79,11 +82,47 @@ public class MicrobeSpawner : MonoBehaviour
             Debug.LogError("MicrobeSpawner: у микроба нет SpriteRenderer. Добавь SpriteRenderer на prefab микроба, иначе Initialize упадёт/микроб не будет виден.");
         }
 
-        controller.Initialize(randomData);
+        MicrobeData microbeData = GetMicrobeData();
+        if (microbeData == null)
+        {
+            Destroy(newMicrobe);
+            return;
+        }
+
+        controller.Initialize(microbeData);
 
         if (DocumentManager.Instance != null)
         {
             DocumentManager.Instance.SetCurrentMicrobe(controller);
         }
+    }
+    
+    private MicrobeData GetMicrobeData()
+    {
+        if (useGenerationSystem && MicrobeGenerator.Instance != null)
+        {
+            bool useGenerated = preferGeneratedMicrobes ? 
+                Random.value < generatedMicrobeProbability : 
+                Random.value < 0.5f;
+                
+            if (useGenerated)
+            {
+                MicrobeData generatedMicrobe = MicrobeGenerator.Instance.GenerateMicrobe(generationTemplate);
+                if (generatedMicrobe != null)
+                {
+                    return generatedMicrobe;
+                }
+            }
+        }
+        
+        // Fallback to existing system
+        if (possibleMicrobes != null && possibleMicrobes.Length > 0)
+        {
+            int randomIndex = Random.Range(0, possibleMicrobes.Length);
+            return possibleMicrobes[randomIndex];
+        }
+        
+        Debug.LogError("MicrobeSpawner: No microbe data available");
+        return null;
     }
 }

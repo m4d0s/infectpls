@@ -10,7 +10,13 @@ public class DocumentManager : MonoBehaviour
     private void Awake()
     {
         if (Instance == null)
+        {
             Instance = this;
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
     }
 
     public MicrobeController CurrentMicrobe => currentMicrobe;
@@ -55,6 +61,8 @@ public class DocumentManager : MonoBehaviour
         {
             GameManager.Instance.MakeMistake();
         }
+
+        GameManager.Instance.OnMicrobeProcessed();
 
         currentMicrobe.OnDecisionMade(approved);
         currentMicrobe = null;
@@ -113,6 +121,15 @@ public class DocumentManager : MonoBehaviour
         {
             Debug.Log("ПРОВЕРКА ПРОЙДЕНА УСПЕШНО");
             return true;
+        }
+    }
+
+    private void Update()
+    {
+        // Ищем зависимости, если они еще не установлены
+        if (Instance == null)
+        {
+            Instance = this;
         }
     }
 

@@ -57,8 +57,10 @@ public class DialogueManager : MonoBehaviour
         dialoguePanel.SetActive(true);
         
         // Настройка внешнего вида
-        speakerName.text = microbeData.microbeName;
-        speakerIcon.sprite = microbeData.dialogueIcon != null ? microbeData.dialogueIcon : microbeData.appearance;
+        if (speakerName != null)
+            speakerName.text = microbeData?.microbeName ?? "Unknown";
+        if (speakerIcon != null)
+            speakerIcon.sprite = microbeData?.dialogueIcon != null ? microbeData.dialogueIcon : microbeData?.appearance;
         
         foreach (DialogueLine line in dialogue)
         {
@@ -127,9 +129,20 @@ public class DialogueManager : MonoBehaviour
     
     private void Update()
     {
+        // Ищем зависимости, если они еще не установлены
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        
         if (dialoguePanel != null && dialoguePanel.activeInHierarchy && Input.GetMouseButtonDown(0))
         {
             DisplayNextSentence();
         }
+    }
+
+    public bool IsDialogueActive()
+    {
+        return dialoguePanel != null && dialoguePanel.activeInHierarchy;
     }
 }
