@@ -49,43 +49,11 @@ public class SettingsManager : MonoBehaviour
         ApplyCurrentSettings();
     }
     
-    public void SetMasterVolume(float volume)
-    {
-        masterVolume = Mathf.Clamp01(volume);
-        if (audioMixer != null)
-        {
-            audioMixer.SetFloat(masterVolumeParam, Mathf.Log10(masterVolume) * 20);
-        }
-    }
-    
-    public void SetMusicVolume(float volume)
-    {
-        musicVolume = Mathf.Clamp01(volume);
-        if (audioMixer != null)
-        {
-            audioMixer.SetFloat(musicVolumeParam, Mathf.Log10(musicVolume) * 20);
-        }
-    }
-    
-    public void SetSFXVolume(float volume)
-    {
-        sfxVolume = Mathf.Clamp01(volume);
-        if (audioMixer != null)
-        {
-            audioMixer.SetFloat(sfxVolumeParam, Mathf.Log10(sfxVolume) * 20);
-        }
-    }
-    
-    public void SetGraphicsQuality(int quality)
-    {
-        graphicsQuality = Mathf.Clamp(quality, 0, QualitySettings.names.Length - 1);
-        QualitySettings.SetQualityLevel(graphicsQuality);
-    }
-    
     public void SetFullscreen(bool isFullscreen)
     {
         fullscreen = isFullscreen;
         Screen.fullScreen = fullscreen;
+        Debug.Log($"Полноэкранный режим: {fullscreen}");
     }
     
     public void SetResolution(int index)
@@ -95,7 +63,45 @@ public class SettingsManager : MonoBehaviour
             resolutionIndex = index;
             Resolution resolution = availableResolutions[resolutionIndex];
             Screen.SetResolution(resolution.width, resolution.height, fullscreen);
+            Debug.Log($"Разрешение установлено: {resolution.width}x{resolution.height} @ {resolution.refreshRateRatio.value:F0}Hz");
         }
+    }
+    
+    public void SetMasterVolume(float volume)
+    {
+        masterVolume = Mathf.Clamp01(volume);
+        if (audioMixer != null)
+        {
+            audioMixer.SetFloat(masterVolumeParam, Mathf.Log10(masterVolume) * 20);
+            Debug.Log($"Основная громкость: {masterVolume:F2}");
+        }
+    }
+    
+    public void SetMusicVolume(float volume)
+    {
+        musicVolume = Mathf.Clamp01(volume);
+        if (audioMixer != null)
+        {
+            audioMixer.SetFloat(musicVolumeParam, Mathf.Log10(musicVolume) * 20);
+            Debug.Log($"Громкость музыки: {musicVolume:F2}");
+        }
+    }
+    
+    public void SetSFXVolume(float volume)
+    {
+        sfxVolume = Mathf.Clamp01(volume);
+        if (audioMixer != null)
+        {
+            audioMixer.SetFloat(sfxVolumeParam, Mathf.Log10(sfxVolume) * 20);
+            Debug.Log($"Громкость эффектов: {sfxVolume:F2}");
+        }
+    }
+    
+    public void SetGraphicsQuality(int quality)
+    {
+        graphicsQuality = Mathf.Clamp(quality, 0, QualitySettings.names.Length - 1);
+        QualitySettings.SetQualityLevel(graphicsQuality);
+        Debug.Log($"Качество графики: {QualitySettings.names[graphicsQuality]}");
     }
     
     public void ApplyCurrentSettings()

@@ -406,7 +406,7 @@ GameObject:
   - component: {fileID: 2163031772600871204}
   - component: {fileID: 1982607526916719134}
   m_Layer: 5
-  m_Name: Text (TMP) (1)
+  m_Name: additionalinfo
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -542,7 +542,7 @@ GameObject:
   - component: {fileID: 9189492452360503713}
   - component: {fileID: 6629152960098199601}
   m_Layer: 5
-  m_Name: Text (TMP)
+  m_Name: title
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

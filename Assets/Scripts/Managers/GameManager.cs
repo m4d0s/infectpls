@@ -108,16 +108,16 @@ public class GameManager : MonoBehaviour
             UIManager.Instance.UpdateTime(timeRemaining);
             Debug.Log("Время вышло!");
 
-            isDayOver = true;
-            
-            // Принудительно забываем текущего микроба — игрок не успел
-            if (DocumentManager.Instance != null)
+            // Не завершаем день сразу, даем игроку закончить с текущим микробом
+            if (HasActiveMicrobe())
             {
-                DocumentManager.Instance.SetCurrentMicrobe(null);
-                UIManager.Instance.HideDocuments();
+                Debug.Log("Остался активный микроб - ждем завершения обработки");
             }
-            
-            OnDayEnded();
+            else
+            {
+                isDayOver = true;
+                OnDayEnded();
+            }
         }
     }
 
@@ -189,6 +189,17 @@ public class GameManager : MonoBehaviour
         }
     }
     
+    private IEnumerator DelayedReturnToMainMenu()
+    {
+        yield return new WaitForSeconds(3f);
+        
+        #if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+        #else
+        UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+        #endif
+    }
+    
     public void ApproveMicrobe()
     {
         int heal = 10;
@@ -226,6 +237,16 @@ public class GameManager : MonoBehaviour
         {
             Debug.Log("Конец игры! Организм погиб.");
             isGameOver = true;
+            
+            // Автосохранение при завершении игры
+            if (SaveManager.Instance != null)
+            {
+                SaveManager.Instance.AutoSave();
+                Debug.Log("Автосохранение выполнено при завершении игры");
+            }
+            
+            // Переход в главное меню через 3 секунды
+            StartCoroutine(DelayedReturnToMainMenu());
         }
     }
 
@@ -291,15 +312,25 @@ public class GameManager : MonoBehaviour
         {
             microbesProcessed = Mathf.Max(0, microbesProcessed + 1);
             UIManager.Instance.UpdateMicrobeCounter(microbesProcessed);
-            return;
+        }
+        else
+        {
+            microbesRemaining = Mathf.Max(0, microbesRemaining - 1);
+            UIManager.Instance.UpdateMicrobeCounter(microbesRemaining);
+
+            if (microbesRemaining <= 0)
+            {
+                Debug.Log("Лимит бактерий на день достигнут!");
+                isDayOver = true;
+                OnDayEnded();
+                return;
+            }
         }
 
-        microbesRemaining = Mathf.Max(0, microbesRemaining - 1);
-        UIManager.Instance.UpdateMicrobeCounter(microbesRemaining);
-
-        if (microbesRemaining <= 0)
+        // Проверяем, не закончилось ли время и нет ли активных микробов
+        if (IsTimerDay(currentDay) && timeRemaining <= 0f && !HasActiveMicrobe())
         {
-            Debug.Log("Лимит бактерий на день достигнут!");
+            Debug.Log("Время вышло и микробов не осталось - завершаем день");
             isDayOver = true;
             OnDayEnded();
         }

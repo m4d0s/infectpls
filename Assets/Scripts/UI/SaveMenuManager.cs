@@ -219,16 +219,32 @@ public class SaveMenuManager : MonoBehaviour
     
     private void ArrangeSlots()
     {
-        RectTransform containerRect = saveSlotsContainer.GetComponent<RectTransform>();
-        if (containerRect == null || saveSlotObjects.Count == 0) return;
+        if (saveSlotsContainer == null || saveSlotObjects.Count == 0) return;
         
-        float slotWidth = saveSlotObjects[0].GetComponent<RectTransform>().rect.width;
-        float slotHeight = saveSlotObjects[0].GetComponent<RectTransform>().rect.height;
+        RectTransform containerRect = saveSlotsContainer.GetComponent<RectTransform>();
+        if (containerRect == null) return;
+        
+        // Получаем размеры префаба, если они еще не получены
+        GameObject firstSlot = saveSlotObjects[0];
+        if (firstSlot == null) return;
+        
+        RectTransform slotRect = firstSlot.GetComponent<RectTransform>();
+        if (slotRect == null) return;
+        
+        float slotWidth = slotRect.rect.width;
+        float slotHeight = slotRect.rect.height;
+        
+        // Если размеры равны 0, используем стандартные значения
+        if (slotWidth <= 0) slotWidth = 200f;
+        if (slotHeight <= 0) slotHeight = 100f;
         
         int rows = Mathf.CeilToInt((float)saveSlotObjects.Count / slotsPerRow);
         
         float gridWidth = slotsPerRow * slotWidth + (slotsPerRow - 1) * slotSpacing;
         float gridHeight = rows * slotHeight + (rows - 1) * rowSpacing;
+        
+        // Устанавливаем размер контейнера
+        containerRect.sizeDelta = new Vector2(gridWidth, gridHeight);
         
         float startX = -gridWidth / 2f + slotWidth / 2f;
         float startY = gridHeight / 2f - slotHeight / 2f;
@@ -241,8 +257,11 @@ public class SaveMenuManager : MonoBehaviour
             float xPos = startX + col * (slotWidth + slotSpacing);
             float yPos = startY - row * (slotHeight + rowSpacing);
             
-            RectTransform slotRect = saveSlotObjects[i].GetComponent<RectTransform>();
-            slotRect.anchoredPosition = new Vector2(xPos, yPos);
+            RectTransform currentSlotRect = saveSlotObjects[i].GetComponent<RectTransform>();
+            if (currentSlotRect != null)
+            {
+                currentSlotRect.anchoredPosition = new Vector2(xPos, yPos);
+            }
         }
     }
     
@@ -334,7 +353,24 @@ public class SaveMenuManager : MonoBehaviour
     
     public void LoadSettingsToUI()
     {
+        // Делегируем загрузку настроек в InGameMenuManager, если он есть
+        if (InGameMenuManager.Instance != null)
+        {
+            InGameMenuManager.Instance.LoadSettingsToUI();
+        }
+        else if (SettingsManager.Instance != null)
+        {
+            // Fallback: прямая загрузка если InGameMenuManager недоступен
+            LoadSettingsDirectly();
+        }
+    }
+    
+    private void LoadSettingsDirectly()
+    {
         if (SettingsManager.Instance == null) return;
+        
+        // Сначала очищаем существующие слушатели
+        ClearSettingsListeners();
         
         // Загружаем текущие настройки в UI
         if (masterVolumeSlider != null)
@@ -384,6 +420,16 @@ public class SaveMenuManager : MonoBehaviour
             resolutionDropdown.value = SettingsManager.Instance.resolutionIndex;
             resolutionDropdown.onValueChanged.AddListener(SettingsManager.Instance.SetResolution);
         }
+    }
+    
+    private void ClearSettingsListeners()
+    {
+        if (masterVolumeSlider != null) masterVolumeSlider.onValueChanged.RemoveAllListeners();
+        if (musicVolumeSlider != null) musicVolumeSlider.onValueChanged.RemoveAllListeners();
+        if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.RemoveAllListeners();
+        if (graphicsQualityDropdown != null) graphicsQualityDropdown.onValueChanged.RemoveAllListeners();
+        if (fullscreenToggle != null) fullscreenToggle.onValueChanged.RemoveAllListeners();
+        if (resolutionDropdown != null) resolutionDropdown.onValueChanged.RemoveAllListeners();
     }
     
     private void ApplySettings()

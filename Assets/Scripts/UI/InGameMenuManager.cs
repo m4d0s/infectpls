@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
+using System.Collections.Generic;
 
 public class InGameMenuManager : MonoBehaviour
 {
@@ -31,6 +32,17 @@ public class InGameMenuManager : MonoBehaviour
     public Button quickSaveButton;
     public Button quickLoadButton;
     public TextMeshProUGUI quickSaveStatusText;
+    
+    [Header("Settings Menu UI")]
+    public Slider masterVolumeSlider;
+    public Slider musicVolumeSlider;
+    public Slider sfxVolumeSlider;
+    public Dropdown graphicsQualityDropdown;
+    public Toggle fullscreenToggle;
+    public Dropdown resolutionDropdown;
+    public Button applySettingsButton;
+    public Button resetSettingsButton;
+    public Button settingsBackButton;
     
     private bool isPaused = false;
     private System.Action pendingAction;
@@ -91,6 +103,9 @@ public class InGameMenuManager : MonoBehaviour
         // Кнопки быстрого сохранения
         if (quickSaveButton != null) quickSaveButton.onClick.AddListener(QuickSave);
         if (quickLoadButton != null) quickLoadButton.onClick.AddListener(QuickLoad);
+        
+        // Кнопки настроек
+        SetupSettingsButtons();
     }
     
     public void TogglePause()
@@ -170,12 +185,7 @@ public class InGameMenuManager : MonoBehaviour
         if (settingsMenuPanel != null)
         {
             settingsMenuPanel.SetActive(true);
-            
-            // Используем SaveMenuManager для настроек
-            if (SaveMenuManager.Instance != null)
-            {
-                SaveMenuManager.Instance.LoadSettingsToUI();
-            }
+            LoadSettingsToUI();
         }
     }
     
@@ -320,5 +330,112 @@ public class InGameMenuManager : MonoBehaviour
         {
             Time.timeScale = 1f;
         }
+    }
+    
+    // === Методы для настроек ===
+    
+    private void SetupSettingsButtons()
+    {
+        if (SettingsManager.Instance == null) return;
+        
+        // Кнопки настроек
+        if (applySettingsButton != null) applySettingsButton.onClick.AddListener(ApplySettings);
+        if (resetSettingsButton != null) resetSettingsButton.onClick.AddListener(ResetSettings);
+        if (settingsBackButton != null) settingsBackButton.onClick.AddListener(HideSettingsMenu);
+    }
+    
+    public void LoadSettingsToUI()
+    {
+        if (SettingsManager.Instance == null) return;
+        
+        // Сначала очищаем существующие слушатели
+        ClearSettingsListeners();
+        
+        // Загружаем текущие настройки в UI
+        if (masterVolumeSlider != null)
+        {
+            masterVolumeSlider.value = SettingsManager.Instance.masterVolume;
+            masterVolumeSlider.onValueChanged.AddListener(SettingsManager.Instance.SetMasterVolume);
+        }
+        
+        if (musicVolumeSlider != null)
+        {
+            musicVolumeSlider.value = SettingsManager.Instance.musicVolume;
+            musicVolumeSlider.onValueChanged.AddListener(SettingsManager.Instance.SetMusicVolume);
+        }
+        
+        if (sfxVolumeSlider != null)
+        {
+            sfxVolumeSlider.value = SettingsManager.Instance.sfxVolume;
+            sfxVolumeSlider.onValueChanged.AddListener(SettingsManager.Instance.SetSFXVolume);
+        }
+        
+        if (graphicsQualityDropdown != null)
+        {
+            graphicsQualityDropdown.ClearOptions();
+            graphicsQualityDropdown.AddOptions(new List<string>(QualitySettings.names));
+            graphicsQualityDropdown.value = SettingsManager.Instance.graphicsQuality;
+            graphicsQualityDropdown.onValueChanged.AddListener(SettingsManager.Instance.SetGraphicsQuality);
+        }
+        
+        if (fullscreenToggle != null)
+        {
+            fullscreenToggle.isOn = SettingsManager.Instance.fullscreen;
+            fullscreenToggle.onValueChanged.AddListener(SettingsManager.Instance.SetFullscreen);
+        }
+        
+        if (resolutionDropdown != null)
+        {
+            resolutionDropdown.ClearOptions();
+            Resolution[] resolutions = SettingsManager.Instance.GetAvailableResolutions();
+            List<string> resolutionOptions = new List<string>();
+            
+            for (int i = 0; i < resolutions.Length; i++)
+            {
+                resolutionOptions.Add(SettingsManager.Instance.GetResolutionString(i));
+            }
+            
+            resolutionDropdown.AddOptions(resolutionOptions);
+            resolutionDropdown.value = SettingsManager.Instance.resolutionIndex;
+            resolutionDropdown.onValueChanged.AddListener(SettingsManager.Instance.SetResolution);
+        }
+    }
+    
+    private void ClearSettingsListeners()
+    {
+        if (masterVolumeSlider != null) masterVolumeSlider.onValueChanged.RemoveAllListeners();
+        if (musicVolumeSlider != null) musicVolumeSlider.onValueChanged.RemoveAllListeners();
+        if (sfxVolumeSlider != null) sfxVolumeSlider.onValueChanged.RemoveAllListeners();
+        if (graphicsQualityDropdown != null) graphicsQualityDropdown.onValueChanged.RemoveAllListeners();
+        if (fullscreenToggle != null) fullscreenToggle.onValueChanged.RemoveAllListeners();
+        if (resolutionDropdown != null) resolutionDropdown.onValueChanged.RemoveAllListeners();
+    }
+    
+    private void ApplySettings()
+    {
+        if (SettingsManager.Instance != null)
+        {
+            SettingsManager.Instance.SaveSettings();
+            Debug.Log("Настройки применены и сохранены");
+        }
+    }
+    
+    private void ResetSettings()
+    {
+        if (SettingsManager.Instance != null)
+        {
+            SettingsManager.Instance.ResetToDefaults();
+            LoadSettingsToUI();
+            Debug.Log("Настройки сброшены к значениям по умолчанию");
+        }
+    }
+    
+    public void HideSettingsMenu()
+    {
+        if (settingsMenuPanel != null)
+        {
+            settingsMenuPanel.SetActive(false);
+        }
+        ShowPauseMenu();
     }
 }
