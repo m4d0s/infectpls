@@ -40,7 +40,7 @@ public class UIManager : MonoBehaviour
             float secondsTotal = clampedSeconds - minutes * 60f;
             int seconds = Mathf.FloorToInt(secondsTotal);
             int tenths = Mathf.FloorToInt((secondsTotal - seconds) * 10f);
-            dayText.text = $"Day: {currentDayNumber}\nTime: {minutes:00}:{seconds:00}.{tenths:0}\nBacteria: {Mathf.Max(0, lastBacteriaCounterValue)}";
+            dayText.text = $"Day: {currentDayNumber}\nTime: {minutes:00}:{seconds:00}.{tenths:0}\nBacteria: {lastBacteriaCounterValue}";
             return;
         }
 
@@ -89,26 +89,33 @@ public class UIManager : MonoBehaviour
     private void Awake()
     {
         if (Instance == null)
+        {
             Instance = this;
+            Debug.Log("UIManager: Awake() - установлен как Instance");
+        }
     }
     
     private void Start()
     {
-        UpdateScore(GameManager.Instance != null ? GameManager.Instance.health : 0);
-        UpdateMistakes(GameManager.Instance != null ? GameManager.Instance.mistakes : 0);
-        UpdateDay(GameManager.Instance != null ? GameManager.Instance.currentDay : 1);
-
         if (GameManager.Instance != null)
         {
-            if (IsTimerDay(GameManager.Instance.currentDay))
+            UpdateScore(GameManager.Instance.health);
+            UpdateMistakes(GameManager.Instance.mistakes);
+            UpdateDay(GameManager.Instance.currentDay);
+
+            if (GameManager.Instance.IsTimerDayPublic(GameManager.Instance.currentDay))
             {
                 UpdateTime(GameManager.Instance.timeLimit);
-                UpdateMicrobeCounter(GameManager.Instance.microbesProcessed);
+                UpdateMicrobeCounter(0);
             }
             else
             {
-                UpdateMicrobeCounter(GameManager.Instance.microbesRemaining);
+                UpdateMicrobeCounter(GameManager.Instance.microbesPerCounterDay);
             }
+        }
+        else
+        {
+            Debug.LogWarning("UIManager: GameManager.Instance не найден!");
         }
         
         documentPanel.SetActive(false);
@@ -138,7 +145,16 @@ public class UIManager : MonoBehaviour
         // Настройка кнопки паузы
         if (pauseMenuButton != null)
         {
-            pauseMenuButton.onClick.AddListener(() => InGameMenuManager.Instance?.TogglePause());
+            pauseMenuButton.onClick.AddListener(() => {
+                if (InGameMenuManager.Instance != null)
+                {
+                    InGameMenuManager.Instance.TogglePause();
+                }
+                else
+                {
+                    Debug.LogError("InGameMenuManager.Instance не найден!");
+                }
+            });
         }
 
         specialDayPanel.SetActive(false);
@@ -411,29 +427,35 @@ public class UIManager : MonoBehaviour
             healthSlider.maxValue = maxHealth;
             healthSlider.value = Mathf.Clamp(score, 0, maxHealth);
         }
+        
+        Debug.Log($"UIManager: Обновлен счет: {score}/{maxHealth}");
     }
 
     public void UpdateMistakes(int mistakes)
     {
         mistakesText.text = $"Mistakes: {mistakes}";
+        Debug.Log($"UIManager: Обновлены ошибки: {mistakes}");
     }
 
     public void UpdateDay(int day)
     {
         currentDayNumber = day;
         RefreshDayInfoText();
+        Debug.Log($"UIManager: Обновлен день: {day}");
     }
 
     public void UpdateMicrobeCounter(int remaining)
     {
         lastBacteriaCounterValue = remaining;
         RefreshDayInfoText();
+        Debug.Log($"UIManager: Обновлен счетчик микробов: {remaining}");
     }
 
     public void UpdateTime(float secondsRemaining)
     {
         lastSecondsRemaining = secondsRemaining;
         RefreshDayInfoText();
+        // Debug.Log($"UIManager: Обновлено время: {secondsRemaining:F1}с");
     }
 
     public bool IsPlayerInActivePhase()

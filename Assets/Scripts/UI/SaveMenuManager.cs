@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections.Generic;
+using System.Collections;
 using UnityEngine.SceneManagement;
 
 public class SaveMenuManager : MonoBehaviour
@@ -9,9 +10,11 @@ public class SaveMenuManager : MonoBehaviour
     public static SaveMenuManager Instance;
     
     [Header("UI Panels")]
-    public GameObject saveMenuPanel;
-    public GameObject settingsMenuPanel;
     public GameObject mainMenuPanel;
+    // Панели для разных сцен:
+    public GameObject saveMenuPanel; // Для главной сцены (если есть)
+    public GameObject settingsMenuPanel; // Для главной сцены (если есть)
+    // УБРАЛИ дублирующиеся панели - они есть в InGameMenuManager
     
     [Header("Save Menu UI")]
     public Transform saveSlotsContainer;
@@ -21,12 +24,10 @@ public class SaveMenuManager : MonoBehaviour
     public Button backButton;
     public Button newGameButton;
     public Button continueButton;
+    public Button lastButton; // Кнопка для загрузки последнего сохранения
     
-    [Header("Layout Settings")]
-    public int slotsPerRow = 3;
-    public float slotSpacing = 10f;
-    public float rowSpacing = 15f;
-    public int maxSlots = 10;
+    [Header("Grid Layout Settings")]
+    public int maxSaveSlots = 8; // Максимальное количество слотов сохранения (без учета автосохранения)
     
     [Header("Settings Menu UI")]
     public Slider masterVolumeSlider;
@@ -41,15 +42,30 @@ public class SaveMenuManager : MonoBehaviour
     
     private List<GameObject> saveSlotObjects = new List<GameObject>();
     
+    
     private void Awake()
     {
         if (Instance == null)
         {
             Instance = this;
+            Debug.Log("SaveMenuManager: Awake() - установлен как Instance");
         }
         else
         {
-            Destroy(gameObject);
+            var allManagers = FindObjectsByType<SaveMenuManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int activeCount = 0;
+            int inactiveCount = 0;
+            
+            foreach (var manager in allManagers)
+            {
+                if (manager.enabled)
+                    activeCount++;
+                else
+                    inactiveCount++;
+            }
+            
+            Debug.LogWarning($"SaveMenuManager: Найден дубликат! Всего экземпляров: {allManagers.Length} (активных компонентов: {activeCount}, неактивных: {inactiveCount})");
+            // НЕ уничтожаем дубликаты - оставляем предупреждение
         }
     }
     
@@ -71,6 +87,7 @@ public class SaveMenuManager : MonoBehaviour
         if (backButton != null) backButton.onClick.AddListener(HideSaveMenu);
         if (newGameButton != null) newGameButton.onClick.AddListener(StartNewGame);
         if (continueButton != null) continueButton.onClick.AddListener(LoadAutoSaveOrStartNew);
+        if (lastButton != null) lastButton.onClick.AddListener(LoadLastSave);
         if (autoSaveButton != null) autoSaveButton.onClick.AddListener(LoadAutoSave);
         
         // Кнопки настроек
@@ -81,10 +98,59 @@ public class SaveMenuManager : MonoBehaviour
     
     public void ShowSaveMenu()
     {
-        HideAllMenus();
-        if (saveMenuPanel != null)
+        // Определяем какие панели использовать в зависимости от сцены
+        if (SceneManager.GetActiveScene().name == "MainMenu")
         {
-            saveMenuPanel.SetActive(true);
+            // В главной сцене используем свои панели
+            if (saveMenuPanel != null)
+            {
+                // Скрываем только основное меню, не все меню
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+                if (settingsMenuPanel != null) settingsMenuPanel.SetActive(false);
+                
+                saveMenuPanel.SetActive(true);
+                RefreshSaveSlots();
+                UpdateAutoSaveButton();
+            }
+            else
+            {
+                Debug.LogError("SaveMenuPanel для главной сцены не найден!");
+            }
+        }
+        else
+        {
+            // В игровой сцене НЕ активируем панель - это делает InGameMenuManager
+            // Просто обновляем слоты
+            RefreshSaveSlots();
+            UpdateAutoSaveButton();
+        }
+    }
+    
+    public void ShowLoadMenu()
+    {
+        // Определяем какие панели использовать в зависимости от сцены
+        if (SceneManager.GetActiveScene().name == "MainMenu")
+        {
+            // В главной сцене используем свои панели
+            if (saveMenuPanel != null)
+            {
+                // Скрываем только основное меню, не все меню
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+                if (settingsMenuPanel != null) settingsMenuPanel.SetActive(false);
+                
+                saveMenuPanel.SetActive(true);
+                RefreshSaveSlots();
+                UpdateAutoSaveButton();
+            }
+            else
+            {
+                Debug.LogError("SaveMenuPanel для главной сцены не найден!");
+            }
+        }
+        else
+        {
+            // В игровой сцене НЕ активируем панель - это делает InGameMenuManager
+            // Просто обновляем слоты
             RefreshSaveSlots();
             UpdateAutoSaveButton();
         }
@@ -92,30 +158,91 @@ public class SaveMenuManager : MonoBehaviour
     
     public void HideSaveMenu()
     {
-        if (saveMenuPanel != null)
+        // Определяем какие панели использовать в зависимости от сцены
+        if (SceneManager.GetActiveScene().name == "MainMenu")
         {
-            saveMenuPanel.SetActive(false);
+            // В главной сцене используем свои панели
+            if (saveMenuPanel != null)
+            {
+                saveMenuPanel.SetActive(false);
+            }
+            ShowMainMenu();
         }
-        ShowMainMenu();
+        else
+        {
+            // В игровой сцене используем панели из InGameMenuManager
+            if (InGameMenuManager.Instance != null && InGameMenuManager.Instance.saveMenuPanel != null)
+            {
+                InGameMenuManager.Instance.saveMenuPanel.SetActive(false);
+            }
+            
+            // Если мы в игре, делегируем в InGameMenuManager
+            if (InGameMenuManager.Instance != null)
+            {
+                InGameMenuManager.Instance.HideSaveMenu();
+            }
+        }
     }
     
     public void ShowSettingsMenu()
     {
         HideAllMenus();
-        if (settingsMenuPanel != null)
+        
+        // Определяем какие панели использовать в зависимости от сцены
+        if (SceneManager.GetActiveScene().name == "MainMenu")
         {
-            settingsMenuPanel.SetActive(true);
-            LoadSettingsToUI();
+            // В главной сцене используем свои панели
+            if (settingsMenuPanel != null)
+            {
+                settingsMenuPanel.SetActive(true);
+                LoadSettingsToUI();
+            }
+            else
+            {
+                Debug.LogError("SettingsMenuPanel для главной сцены не найден!");
+            }
+        }
+        else
+        {
+            // В игровой сцене используем панели из InGameMenuManager
+            if (InGameMenuManager.Instance != null && InGameMenuManager.Instance.settingsMenuPanel != null)
+            {
+                InGameMenuManager.Instance.settingsMenuPanel.SetActive(true);
+                LoadSettingsToUI();
+            }
+            else
+            {
+                Debug.LogError("InGameMenuManager или settingsMenuPanel не найдены!");
+            }
         }
     }
     
     public void HideSettingsMenu()
     {
-        if (settingsMenuPanel != null)
+        // Определяем какие панели использовать в зависимости от сцены
+        if (SceneManager.GetActiveScene().name == "MainMenu")
         {
-            settingsMenuPanel.SetActive(false);
+            // В главной сцене используем свои панели
+            if (settingsMenuPanel != null)
+            {
+                settingsMenuPanel.SetActive(false);
+            }
+            ShowMainMenu();
         }
-        ShowMainMenu();
+        else
+        {
+            // В игровой сцене используем панели из InGameMenuManager
+            if (InGameMenuManager.Instance != null && InGameMenuManager.Instance.settingsMenuPanel != null)
+            {
+                InGameMenuManager.Instance.settingsMenuPanel.SetActive(false);
+            }
+            
+            // Если мы в игре, делегируем в InGameMenuManager
+            if (InGameMenuManager.Instance != null)
+            {
+                InGameMenuManager.Instance.HideSettingsMenu();
+            }
+        }
     }
     
     public void ShowMainMenu()
@@ -127,140 +254,197 @@ public class SaveMenuManager : MonoBehaviour
         }
     }
     
-    private void HideAllMenus()
+    public void HideAllMenus() // Сделано публичным для доступа из MainMenuManager
     {
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (saveMenuPanel != null) saveMenuPanel.SetActive(false);
         if (settingsMenuPanel != null) settingsMenuPanel.SetActive(false);
-        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
     }
     
     public void RefreshSaveSlots()
     {
-        // Очищаем существующие слоты
-        foreach (GameObject slot in saveSlotObjects)
+        // Проверяем наличие GridLayoutGroup в контейнере
+        var gridLayout = saveSlotsContainer.GetComponent<UnityEngine.UI.GridLayoutGroup>();
+        if (gridLayout == null)
         {
-            Destroy(slot);
+            Debug.LogWarning("У контейнера saveSlotsContainer нет GridLayoutGroup! Добавьте компонент GridLayoutGroup.");
+        }
+        else
+        {
+            Debug.Log($"GridLayoutGroup найден: padding={gridLayout.padding}, spacing={gridLayout.spacing}, constraint={gridLayout.constraint}");
+        }
+        
+        // Полностью очищаем контейнер от всех GameObject'ов
+        foreach (Transform child in saveSlotsContainer)
+        {
+            if (child != null)
+            {
+                Destroy(child.gameObject); // Уничтожаем GameObject'и
+            }
         }
         saveSlotObjects.Clear();
         
-        // Получаем все сохранения
+        // Получаем все обычные сохранения (БЕЗ автосохранения - оно не показывается)
         List<SaveData> saves = SaveManager.Instance.GetAllSaves();
         
-        // Создаем UI для каждого слота
-        for (int i = 0; i < saves.Count; i++)
+        // Создаем только указанное количество слотов
+        int slotsToCreate = Mathf.Min(saves.Count, maxSaveSlots);
+        
+        Debug.Log($"Будет создано слотов: {slotsToCreate} из {saves.Count} доступных");
+        
+        // Создаем UI для каждого слота с правильной нумерацией для пользователя
+        for (int i = 0; i < slotsToCreate; i++)
         {
-            CreateSaveSlotUI(saves[i], i + 1);
+            // displaySlotNumber = i + 1 (для пользователя), actualSlotNumber = i + 2 (фактический слот)
+            CreateSaveSlotUI(saves[i], i + 1, i + 2);
         }
         
-        // Располагаем слоты
-        ArrangeSlots();
+        Debug.Log($"Создано {saveSlotObjects.Count} слотов в контейнере");
+        
+        // Grid Layout сам разместит слоты, ручное размещение не нужно
     }
     
-    private void CreateSaveSlotUI(SaveData saveData, int slotNumber)
+    private void CreateSaveSlotUI(SaveData saveData, int displaySlotNumber, int actualSlotNumber)
     {
-        if (saveSlotPrefab == null || saveSlotsContainer == null)
+        if (saveSlotPrefab == null || saveSlotsContainer == null) return;
+        
+        GameObject slotObject = Instantiate(saveSlotPrefab, saveSlotsContainer);
+        
+        // Убедимся что у созданного объекта есть RectTransform и он правильно настроен
+        RectTransform slotRect = slotObject.GetComponent<RectTransform>();
+        if (slotRect == null)
         {
-            Debug.LogError("Не настроен префаб слота сохранения или контейнер!");
+            Debug.LogError("У префаба слота нет RectTransform!");
             return;
         }
         
-        GameObject slotObject = Instantiate(saveSlotPrefab, saveSlotsContainer);
         saveSlotObjects.Add(slotObject);
         
-        // Находим компоненты в префабе
-        TextMeshProUGUI titleText = slotObject.transform.Find("title")?.GetComponent<TextMeshProUGUI>();
-        TextMeshProUGUI infoText = slotObject.transform.Find("additionalinfo")?.GetComponent<TextMeshProUGUI>();
-        Button slotButton = slotObject.GetComponent<Button>();
+        // Новая структура префаба - ищем компоненты по правильным путям
+        TextMeshProUGUI titleText = null;
+        TextMeshProUGUI infoText = null;
+        Button saveButton = null;
+        Button actionButton = null;
         
-        // Устанавливаем текст
+        // Ищем title (текст заголовка)
+        RectTransform titleTransform = slotObject.transform.Find("Panel/title") as RectTransform;
+        if (titleTransform != null)
+            titleText = titleTransform.GetComponent<TextMeshProUGUI>();
+        
+        // Ищем additionalinfo (дополнительная информация)
+        RectTransform infoTransform = slotObject.transform.Find("Panel/additionalinfo") as RectTransform;
+        if (infoTransform != null)
+            infoText = infoTransform.GetComponent<TextMeshProUGUI>();
+        
+        // Ищем кнопку save (сохранить/загрузить)
+        RectTransform saveButtonTransform = slotObject.transform.Find("Panel/GameObject/save") as RectTransform;
+        if (saveButtonTransform != null)
+            saveButton = saveButtonTransform.GetComponent<Button>();
+        
+        // Ищем кнопку action2 (действие)
+        RectTransform actionButtonTransform = slotObject.transform.Find("Panel/GameObject/action2") as RectTransform;
+        if (actionButtonTransform != null)
+            actionButton = actionButtonTransform.GetComponent<Button>();
+        
+        // Настраиваем текст с правильной нумерацией для пользователя
         if (titleText != null)
         {
-            if (saveData.saveName.Contains("Пустой слот"))
-            {
-                titleText.text = $"Слот {slotNumber} - Пустой";
-                titleText.color = Color.gray;
-            }
-            else
-            {
-                titleText.text = $"Слот {slotNumber} - {saveData.saveName}";
-                titleText.color = Color.white;
-            }
+            titleText.text = $"СЛОТ {displaySlotNumber}";
         }
         
         if (infoText != null)
         {
             if (saveData.saveName.Contains("Пустой слот"))
             {
-                infoText.text = "Нажмите для создания сохранения";
-                infoText.color = Color.gray;
+                infoText.text = "Пустой слот";
+                if (saveButton != null) saveButton.interactable = false;
+                if (actionButton != null) actionButton.interactable = false;
             }
             else
             {
-                infoText.text = saveData.GetSaveInfo();
-                infoText.color = Color.white;
+                infoText.text = $"День {saveData.currentDay}\n{saveData.saveName}\n{saveData.saveTime:yyyy-MM-dd HH:mm}";
+                if (saveButton != null) saveButton.interactable = true;
+                if (actionButton != null) actionButton.interactable = true;
             }
         }
         
-        // Настраиваем кнопку
-        if (slotButton != null)
+        // Настраиваем кнопки в зависимости от наличия сохранения и сцены
+        bool hasSave = !saveData.saveName.Contains("Пустой слот");
+        bool isMainMenu = SceneManager.GetActiveScene().name == "MainMenu";
+        
+        if (saveButton != null)
         {
-            slotButton.onClick.RemoveAllListeners();
+            saveButton.onClick.RemoveAllListeners();
             
-            if (saveData.saveName.Contains("Пустой слот"))
+            if (hasSave)
             {
-                slotButton.onClick.AddListener(() => SaveGame(slotNumber));
+                // При наличии сохранения - загружаем
+                saveButton.onClick.AddListener(() => LoadFromSlot(actualSlotNumber));
+                var buttonText = saveButton.GetComponentInChildren<TextMeshProUGUI>();
+                if (buttonText != null) buttonText.text = "Загрузить";
+                saveButton.interactable = true;
             }
             else
             {
-                slotButton.onClick.AddListener(() => LoadGame(slotNumber));
+                // При отсутствии сохранения - не активна
+                saveButton.interactable = false;
+                var buttonText = saveButton.GetComponentInChildren<TextMeshProUGUI>();
+                if (buttonText != null) buttonText.text = "Загрузить";
             }
         }
+        
+        if (actionButton != null)
+        {
+            actionButton.onClick.RemoveAllListeners();
+            
+            if (hasSave)
+            {
+                if (isMainMenu)
+                {
+                    // В главном меню - удаляем
+                    actionButton.onClick.AddListener(() => DeleteSave(actualSlotNumber));
+                    var buttonText = actionButton.GetComponentInChildren<TextMeshProUGUI>();
+                    if (buttonText != null) buttonText.text = "Удалить";
+                }
+                else
+                {
+                    // В игре - сохраняем
+                    actionButton.onClick.AddListener(() => SaveCurrentProgressToSlot(actualSlotNumber));
+                    var buttonText = actionButton.GetComponentInChildren<TextMeshProUGUI>();
+                    if (buttonText != null) buttonText.text = "Сохранить";
+                }
+                actionButton.interactable = true;
+            }
+            else
+            {
+                // При отсутствии сохранения - не активна
+                actionButton.interactable = false;
+                var buttonText = actionButton.GetComponentInChildren<TextMeshProUGUI>();
+                if (buttonText != null) buttonText.text = isMainMenu ? "Удалить" : "Сохранить";
+            }
+        }
+        
+        Debug.Log($"Создан слот {displaySlotNumber} (фактический: {actualSlotNumber}), RectTransform настроен");
     }
+
     
-    private void ArrangeSlots()
+    
+    // УБРАЛИ ArrangeSlots - Grid Layout размещает слоты автоматически
+    
+    private void SaveCurrentProgressToSlot(int slotNumber)
     {
-        if (saveSlotsContainer == null || saveSlotObjects.Count == 0) return;
-        
-        RectTransform containerRect = saveSlotsContainer.GetComponent<RectTransform>();
-        if (containerRect == null) return;
-        
-        // Получаем размеры префаба, если они еще не получены
-        GameObject firstSlot = saveSlotObjects[0];
-        if (firstSlot == null) return;
-        
-        RectTransform slotRect = firstSlot.GetComponent<RectTransform>();
-        if (slotRect == null) return;
-        
-        float slotWidth = slotRect.rect.width;
-        float slotHeight = slotRect.rect.height;
-        
-        // Если размеры равны 0, используем стандартные значения
-        if (slotWidth <= 0) slotWidth = 200f;
-        if (slotHeight <= 0) slotHeight = 100f;
-        
-        int rows = Mathf.CeilToInt((float)saveSlotObjects.Count / slotsPerRow);
-        
-        float gridWidth = slotsPerRow * slotWidth + (slotsPerRow - 1) * slotSpacing;
-        float gridHeight = rows * slotHeight + (rows - 1) * rowSpacing;
-        
-        // Устанавливаем размер контейнера
-        containerRect.sizeDelta = new Vector2(gridWidth, gridHeight);
-        
-        float startX = -gridWidth / 2f + slotWidth / 2f;
-        float startY = gridHeight / 2f - slotHeight / 2f;
-        
-        for (int i = 0; i < saveSlotObjects.Count; i++)
+        if (SaveManager.Instance != null)
         {
-            int row = i / slotsPerRow;
-            int col = i % slotsPerRow;
-            
-            float xPos = startX + col * (slotWidth + slotSpacing);
-            float yPos = startY - row * (slotHeight + rowSpacing);
-            
-            RectTransform currentSlotRect = saveSlotObjects[i].GetComponent<RectTransform>();
-            if (currentSlotRect != null)
+            // Сохраняем текущий прогресс в указанный слот
+            bool success = SaveManager.Instance.SaveGame(slotNumber);
+            if (success)
             {
-                currentSlotRect.anchoredPosition = new Vector2(xPos, yPos);
+                Debug.Log($"SaveMenuManager: Текущий прогресс сохранен в слот {slotNumber}");
+                RefreshSaveSlots(); // Обновляем отображение
+            }
+            else
+            {
+                Debug.LogError($"SaveMenuManager: Не удалось сохранить текущий прогресс в слот {slotNumber}");
             }
         }
     }
@@ -280,6 +464,51 @@ public class SaveMenuManager : MonoBehaviour
             else
             {
                 autoSaveButtonText.text = "Автосохранение: нет";
+            }
+        }
+    }
+    
+    private void LoadFromSlot(int slotNumber)
+    {
+        if (SaveManager.Instance != null)
+        {
+            // Сначала загружаем данные сохранения
+            SaveData saveData = SaveManager.Instance.LoadGame(slotNumber);
+            Debug.Log($"SaveMenuManager: Загрузка слота {slotNumber}");
+            
+            if (saveData != null && !saveData.saveName.Contains("Пустой слот"))
+            {
+                // Проверяем здоровье в сохранении
+                if (saveData.health <= 0)
+                {
+                    Debug.LogWarning("SaveMenuManager: Загрузка сохранения с 0 HP, возвращаем в главное меню");
+                    SceneManager.LoadScene("MainMenu");
+                    return;
+                }
+                
+                HideSaveMenu();
+                Debug.Log("SaveMenuManager: Сохранение успешно загружено");
+                
+                // Если в главном меню, используем статическое поле
+                if (SceneManager.GetActiveScene().name == "MainMenu")
+                {
+                    GameManager.pendingSaveData = saveData;
+                    SceneManager.LoadScene("Game");
+                }
+                else
+                {
+                    // В игре - применяем данные сразу и возобновляем игру
+                    SaveManager.Instance.ApplySaveData(saveData);
+                    HideAllMenus();
+                    if (InGameMenuManager.Instance != null)
+                    {
+                        InGameMenuManager.Instance.ResumeGame();
+                    }
+                }
+            }
+            else
+            {
+                Debug.LogError("SaveMenuManager: Не удалось загрузить сохранение!");
             }
         }
     }
@@ -306,10 +535,18 @@ public class SaveMenuManager : MonoBehaviour
     
     private void DeleteSave(int slotNumber)
     {
-        bool success = SaveManager.Instance.DeleteSave(slotNumber);
-        if (success)
+        if (SaveManager.Instance != null)
         {
-            RefreshSaveSlots();
+            bool success = SaveManager.Instance.DeleteSave(slotNumber);
+            if (success)
+            {
+                Debug.Log($"SaveMenuManager: Слот {slotNumber} удален");
+                RefreshSaveSlots();
+            }
+            else
+            {
+                Debug.LogError($"SaveMenuManager: Не удалось удалить слот {slotNumber}");
+            }
         }
     }
     
@@ -351,17 +588,93 @@ public class SaveMenuManager : MonoBehaviour
         SceneManager.LoadScene("Game");
     }
     
+    private void LoadLastSave()
+    {
+        if (SaveManager.Instance == null)
+        {
+            Debug.LogError("SaveManager не найден!");
+            return;
+        }
+        
+        SaveData lastSave = FindLastSave();
+        if (lastSave != null)
+        {
+            // Проверяем здоровье в сохранении
+            if (lastSave.health <= 0)
+            {
+                Debug.LogWarning("SaveMenuManager: Загрузка сохранения с 0 HP, возвращаем в главное меню");
+                SceneManager.LoadScene("MainMenu");
+                return;
+            }
+            
+            HideSaveMenu();
+            Debug.Log("SaveMenuManager: Последнее сохранение загружено");
+            
+            // Если в главном меню, используем статическое поле
+            if (SceneManager.GetActiveScene().name == "MainMenu")
+            {
+                GameManager.pendingSaveData = lastSave;
+                SceneManager.LoadScene("Game");
+            }
+            else
+            {
+                // В игре - применяем данные сразу и возобновляем игру
+                SaveManager.Instance.ApplySaveData(lastSave);
+                HideAllMenus();
+                if (InGameMenuManager.Instance != null)
+                {
+                    InGameMenuManager.Instance.ResumeGame();
+                }
+            }
+        }
+        else
+        {
+            Debug.LogWarning("SaveMenuManager: Последнее сохранение не найдено!");
+        }
+    }
+    
+    private SaveData FindLastSave()
+    {
+        SaveData lastSave = null;
+        System.DateTime lastTime = System.DateTime.MinValue;
+        
+        // Проверяем автосохранение (слот 1)
+        SaveData autoSave = SaveManager.Instance.LoadGame(SaveManager.AUTO_SAVE_SLOT);
+        if (autoSave != null && !autoSave.saveName.Contains("Пустой слот"))
+        {
+            lastSave = autoSave;
+            lastTime = autoSave.saveTime;
+        }
+        
+        // Проверяем обычные сохранения (слоты 2-9)
+        for (int i = 2; i <= SaveManager.Instance.maxSaveSlots + 1; i++)
+        {
+            SaveData save = SaveManager.Instance.LoadGame(i);
+            if (save != null && !save.saveName.Contains("Пустой слот") && save.saveTime > lastTime)
+            {
+                lastSave = save;
+                lastTime = save.saveTime;
+            }
+        }
+        
+        return lastSave;
+    }
+    
     public void LoadSettingsToUI()
     {
-        // Делегируем загрузку настроек в InGameMenuManager, если он есть
+        // Делегируем загрузку настроек в InGameMenuManager если он доступен
         if (InGameMenuManager.Instance != null)
         {
             InGameMenuManager.Instance.LoadSettingsToUI();
         }
         else if (SettingsManager.Instance != null)
         {
-            // Fallback: прямая загрузка если InGameMenuManager недоступен
+            // Fallback: прямая загрузка если InGameMenuManager недоступен (только для главного меню)
             LoadSettingsDirectly();
+        }
+        else
+        {
+            Debug.LogWarning("SettingsManager.Instance не найден!");
         }
     }
     
@@ -446,6 +759,24 @@ public class SaveMenuManager : MonoBehaviour
         {
             SettingsManager.Instance.ResetToDefaults();
             LoadSettingsToUI();
+        }
+    }
+    
+    private void SaveToSlot(int slotNumber)
+    {
+        if (SaveManager.Instance != null)
+        {
+            // Сохраняем в указанный слот
+            bool success = SaveManager.Instance.SaveGame(slotNumber);
+            if (success)
+            {
+                Debug.Log($"SaveMenuManager: Игра сохранена в слот {slotNumber}");
+                RefreshSaveSlots();
+            }
+            else
+            {
+                Debug.LogError($"SaveMenuManager: Не удалось сохранить игру в слот {slotNumber}");
+            }
         }
     }
     

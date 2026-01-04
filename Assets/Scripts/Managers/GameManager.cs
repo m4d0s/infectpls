@@ -4,6 +4,7 @@ using System.Collections;
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
+    public static SaveData pendingSaveData; // Данные для загрузки из главного меню
 
     [Header("Special Day")]
     public bool isSpecialDay = false;
@@ -31,6 +32,11 @@ public class GameManager : MonoBehaviour
     [Header("Debug Settings")]
     public bool forceBugtestValues = false;
 
+    private bool IsSpecialDayNeedingConfirmation(int dayNumber)
+    {
+        return dayNumber == 3 || dayNumber == 6;
+    }
+
     private bool IsTimerDay(int dayNumber)
     {
         return dayNumber % 2 == 0;
@@ -40,6 +46,12 @@ public class GameManager : MonoBehaviour
     public bool IsTimerDayPublic(int dayNumber)
     {
         return IsTimerDay(dayNumber);
+    }
+
+    // Публичный метод для проверки дней, требующих подтверждения
+    public bool IsSpecialDayNeedingConfirmationPublic(int dayNumber)
+    {
+        return IsSpecialDayNeedingConfirmation(dayNumber);
     }
 
     private bool HasActiveMicrobe()
@@ -57,19 +69,22 @@ public class GameManager : MonoBehaviour
 
     private void Awake()
     {
+        Debug.Log("GameManager: Awake() - инициализация");
         if (Instance == null)
         {
             Instance = this;
+            if (forceBugtestValues)
+            {
+                microbesPerCounterDay = 3;
+                timeLimit = 15f;
+                Debug.Log("GameManager: Активированы тестовые значения");
+            }
+            Debug.Log("GameManager: Установлен как Instance");
         }
         else
         {
+            Debug.Log("GameManager: Уничтожен дубликат");
             Destroy(gameObject);
-        }
-
-        if (forceBugtestValues)
-        {
-            microbesPerCounterDay = 3;
-            timeLimit = 15f;
         }
 
         timeRemaining = timeLimit;
@@ -77,18 +92,42 @@ public class GameManager : MonoBehaviour
         microbesProcessed = 0;
         isDayOver = false;
         isGameOver = false;
+        
+        // Проверяем, есть ли ожидающие данные сохранения (для загрузки из главного меню)
+        if (pendingSaveData != null)
+        {
+            Debug.Log("GameManager: Найдены ожидающие данные сохранения, применяем их");
+            currentDay = pendingSaveData.currentDay;
+            health = pendingSaveData.health;
+            mistakes = pendingSaveData.mistakes;
+            timeRemaining = pendingSaveData.timeRemaining;
+            isGameOver = pendingSaveData.isGameOver;
+            isDayOver = pendingSaveData.isDayOver;
+            microbesRemaining = pendingSaveData.microbesRemaining;
+            microbesProcessed = pendingSaveData.microbesProcessed;
+            
+            pendingSaveData = null; // Очищаем
+            Debug.Log($"GameManager: Загружено сохранение - День {currentDay}, Здоровье {health}");
+        }
     }
 
     private void Update()
     {
         if (UIManager.Instance == null)
+        {
+            Debug.LogWarning("GameManager: UIManager.Instance не найден!");
             return;
+        }
 
         if (isGameOver || isDayOver)
         {
             HandleDebugKeys();
             return;
         }
+
+        // Проверяем на паузу
+        if (InGameMenuManager.Instance != null && InGameMenuManager.Instance.IsPaused)
+            return;
 
         if (!IsTimerDay(currentDay))
             return;
@@ -193,11 +232,9 @@ public class GameManager : MonoBehaviour
     {
         yield return new WaitForSeconds(3f);
         
-        #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-        #else
+        // Всегда переходим в главное меню, даже в редакторе
         UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
-        #endif
+        Debug.Log("Переход в главное меню после проигрыша");
     }
     
     public void ApproveMicrobe()
@@ -238,12 +275,8 @@ public class GameManager : MonoBehaviour
             Debug.Log("Конец игры! Организм погиб.");
             isGameOver = true;
             
-            // Автосохранение при завершении игры
-            if (SaveManager.Instance != null)
-            {
-                SaveManager.Instance.AutoSave();
-                Debug.Log("Автосохранение выполнено при завершении игры");
-            }
+            // НЕ сохраняем игру при 0 HP - это создает софтлок
+            Debug.Log("Игра завершена, сохранение не выполняется");
             
             // Переход в главное меню через 3 секунды
             StartCoroutine(DelayedReturnToMainMenu());
@@ -262,7 +295,7 @@ public class GameManager : MonoBehaviour
         microbesProcessed = 0;
         isDayOver = false;
 
-        if (dayNumber == 3 || dayNumber == 6)
+        if (IsSpecialDayNeedingConfirmation(dayNumber))
         {
             // Только помечаем, что день особый, но не активируем правила до подтверждения
             isSpecialDay = false;
@@ -271,16 +304,22 @@ public class GameManager : MonoBehaviour
             return; // Не начинаем день, пока игрок не подтвердит
         }
 
-        UIManager.Instance.UpdateDay(dayNumber);
+        // Обновляем день в UI для обычных дней
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.UpdateDay(currentDay);
+        }
 
-        if (IsTimerDay(dayNumber))
+        if (IsTimerDay(currentDay))
         {
             UIManager.Instance.UpdateTime(timeRemaining);
             UIManager.Instance.UpdateMicrobeCounter(microbesProcessed);
+            Debug.Log($"GameManager: День {currentDay} - временной режим, лимит {timeLimit}с");
         }
         else
         {
             UIManager.Instance.UpdateMicrobeCounter(microbesRemaining);
+            Debug.Log($"GameManager: День {currentDay} - счетчиковый режим, лимит {microbesRemaining} микробов");
         }
     }
 
@@ -298,41 +337,59 @@ public class GameManager : MonoBehaviour
         {
             UIManager.Instance.UpdateMicrobeCounter(microbesRemaining);
         }
+
+        // Запускаем спавн первого микроба после подтверждения специального дня
+        if (DocumentManager.Instance != null && DocumentManager.Instance.CurrentMicrobe == null)
+        {
+            // Ищем MicrobeSpawner и просим его заспавнить микроба
+            var spawner = FindFirstObjectByType<MicrobeSpawner>();
+            if (spawner != null)
+            {
+                spawner.SpawnRandomMicrobe();
+            }
+        }
     }
 
     public void OnMicrobeProcessed()
     {
         if (UIManager.Instance == null)
+        {
+            Debug.LogWarning("GameManager: UIManager.Instance не найден!");
             return;
+        }
 
         if (isGameOver || isDayOver)
+        {
+            Debug.Log("GameManager: Микроб обработан, но игра окончена или день завершен");
             return;
+        }
 
         if (IsTimerDay(currentDay))
         {
             microbesProcessed = Mathf.Max(0, microbesProcessed + 1);
             UIManager.Instance.UpdateMicrobeCounter(microbesProcessed);
-        }
-        else
-        {
-            microbesRemaining = Mathf.Max(0, microbesRemaining - 1);
-            UIManager.Instance.UpdateMicrobeCounter(microbesRemaining);
-
-            if (microbesRemaining <= 0)
+            Debug.Log($"GameManager: Микроб обработан (временной режим) - обработано: {microbesProcessed}");
+            
+            // Проверяем, не закончилось ли время и нет ли активных микробов
+            if (timeRemaining <= 0f && !HasActiveMicrobe())
             {
-                Debug.Log("Лимит бактерий на день достигнут!");
+                Debug.Log("GameManager: Время вышло и микробов не осталось - завершаем день");
                 isDayOver = true;
                 OnDayEnded();
-                return;
             }
+            return;
         }
 
-        // Проверяем, не закончилось ли время и нет ли активных микробов
-        if (IsTimerDay(currentDay) && timeRemaining <= 0f && !HasActiveMicrobe())
+        microbesRemaining = Mathf.Max(0, microbesRemaining - 1);
+        UIManager.Instance.UpdateMicrobeCounter(microbesRemaining);
+        Debug.Log($"GameManager: Микроб обработан (счетчиковый режим) - осталось: {microbesRemaining}");
+
+        if (microbesRemaining <= 0)
         {
-            Debug.Log("Время вышло и микробов не осталось - завершаем день");
+            Debug.Log("GameManager: Лимит бактерий на день достигнут!");
             isDayOver = true;
             OnDayEnded();
+            return;
         }
     }
     
@@ -341,7 +398,14 @@ public class GameManager : MonoBehaviour
     {
         if (SaveManager.Instance != null)
         {
-            SaveManager.Instance.SaveGame(1, $"QuickSave_{System.DateTime.Now:HH-mm-ss}");
+            // Проверяем здоровье - не сохраняем игру с 0 HP
+            if (health <= 0)
+            {
+                Debug.LogWarning("GameManager: Быстрое сохранение отменено - здоровье равно 0");
+                return;
+            }
+            
+            SaveManager.Instance.SaveGame(SaveManager.AUTO_SAVE_SLOT, $"Быстрое сохранение - День {currentDay}");
         }
     }
     
@@ -349,8 +413,8 @@ public class GameManager : MonoBehaviour
     {
         if (SaveManager.Instance != null)
         {
-            SaveData saveData = SaveManager.Instance.LoadGame(1);
-            if (saveData != null)
+            SaveData saveData = SaveManager.Instance.LoadGame(SaveManager.AUTO_SAVE_SLOT);
+            if (saveData != null && !saveData.saveName.Contains("Пустой слот"))
             {
                 SaveManager.Instance.ApplySaveData(saveData);
             }

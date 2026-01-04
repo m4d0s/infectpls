@@ -8,10 +8,14 @@ public class SaveManager : MonoBehaviour
     public static SaveManager Instance;
     
     [Header("Save Settings")]
-    public int maxSaveSlots = 10;
+    public int maxSaveSlots = 8; // Обычные слоты (без учета автосохранения)
     public bool enableAutoSave = true;
     
-    private const string AUTO_SAVE_SLOT = "autosave";
+    // Константы для новой системы слотов
+    public const int AUTO_SAVE_SLOT = 1; // Слот 1 для автосохранений
+    public const int QUICK_SAVE_SLOT = 1; // Тот же слот для быстрого сохранения
+    
+    private const string AUTO_SAVE_FILE_NAME = "autosave";
     private const string SAVE_FOLDER = "Saves";
     private const string SAVE_EXTENSION = ".json";
     
@@ -22,11 +26,25 @@ public class SaveManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
-            InitializeSaveSystem();
+            InitializeSaveSystem(); // Инициализируем систему сохранений
+            Debug.Log("SaveManager: Awake() - установлен как Instance, система инициализирована");
         }
         else
         {
-            Destroy(gameObject);
+            var allManagers = FindObjectsByType<SaveManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int activeCount = 0;
+            int inactiveCount = 0;
+            
+            foreach (var manager in allManagers)
+            {
+                if (manager.enabled)
+                    activeCount++;
+                else
+                    inactiveCount++;
+            }
+            
+            Debug.LogWarning($"SaveManager: Найден дубликат! Всего экземпляров: {allManagers.Length} (активных компонентов: {activeCount}, неактивных: {inactiveCount})");
+            // НЕ уничтожаем дубликаты - оставляем предупреждение
         }
     }
     
@@ -48,9 +66,14 @@ public class SaveManager : MonoBehaviour
     
     public SaveData CreateSaveData()
     {
+        return CreateSaveData(null);
+    }
+    
+    public SaveData CreateSaveData(string customName)
+    {
         if (GameManager.Instance == null)
         {
-            Debug.LogError("GameManager не найден!");
+            Debug.LogWarning("SaveManager: GameManager не найден!");
             return null;
         }
         
@@ -68,6 +91,12 @@ public class SaveManager : MonoBehaviour
         saveData.isSpecialDay = GameManager.Instance.isSpecialDay;
         saveData.specialDayRuleText = GameManager.Instance.specialDayRuleText;
         
+        // Установка имени сохранения
+        if (!string.IsNullOrEmpty(customName))
+        {
+            saveData.saveName = customName;
+        }
+        
         // Сохранение настроек (если есть SettingsManager)
         if (SettingsManager.Instance != null)
         {
@@ -84,80 +113,124 @@ public class SaveManager : MonoBehaviour
     
     public bool SaveGame(int slotNumber, string customName = null)
     {
-        if (slotNumber < 1 || slotNumber > maxSaveSlots)
+        Debug.Log($"SaveManager: SaveGame(slot={slotNumber}, name={customName})");
+        
+        // Проверяем что слот в допустимом диапазоне (1 - автосохранение, 2-maxSaveSlots+1 - обычные)
+        if (slotNumber < 1 || slotNumber > maxSaveSlots + 1)
         {
-            Debug.LogError($"Неверный слот сохранения: {slotNumber}");
+            Debug.LogError($"Неверный слот сохранения: {slotNumber}. Допустимы: 1 (автосохранение), 2-{maxSaveSlots + 1} (обычные)");
             return false;
         }
         
-        SaveData saveData = CreateSaveData();
-        if (saveData == null) return false;
-        
-        if (!string.IsNullOrEmpty(customName))
+        // Обычные слоты должны быть в диапазоне 2-maxSaveSlots+1 (слот 1 всегда доступен)
+        if (slotNumber != 1 && (slotNumber < 2 || slotNumber > maxSaveSlots + 1))
         {
-            saveData.saveName = customName;
+            Debug.LogError($"Неверный обычный слот сохранения: {slotNumber}. Допустимы: 2-{maxSaveSlots + 1}");
+            return false;
         }
         
-        string fileName = $"slot_{slotNumber}{SAVE_EXTENSION}";
-        string filePath = Path.Combine(savePath, fileName);
+        if (!Directory.Exists(savePath))
+        {
+            InitializeSaveSystem();
+        }
+
+        SaveData saveData = CreateSaveData(customName);
         
+        // Проверяем здоровье - не сохраняем игру с 0 HP (кроме автосохранения)
+        if (slotNumber != AUTO_SAVE_SLOT && saveData.health <= 0)
+        {
+            Debug.LogWarning($"SaveManager: Сохранение отменено - здоровье равно 0 (слот {slotNumber})");
+            return false;
+        }
+        string fileName = GetSaveFileName(slotNumber);
+        string filePath = Path.Combine(savePath, fileName);
+
         try
         {
-            string jsonData = JsonUtility.ToJson(saveData, true);
-            File.WriteAllText(filePath, jsonData);
+            string json = JsonUtility.ToJson(saveData, true);
+            File.WriteAllText(filePath, json);
             
-            Debug.Log($"Игра сохранена в слот {slotNumber}: {saveData.saveName}");
+            string slotType = slotNumber == AUTO_SAVE_SLOT ? "автосохранение" : $"слот {slotNumber - 1}";
+            Debug.Log($"SaveManager: Игра сохранена в {slotType}: {saveData.saveName}");
             return true;
         }
-        catch (Exception e)
+        catch (System.Exception e)
         {
-            Debug.LogError($"Ошибка сохранения: {e.Message}");
+            Debug.LogError($"SaveManager: Ошибка сохранения: {e.Message}");
             return false;
         }
     }
     
+    private string GetSaveFileName(int slotNumber)
+    {
+        if (slotNumber == AUTO_SAVE_SLOT)
+        {
+            return $"{AUTO_SAVE_FILE_NAME}{SAVE_EXTENSION}";
+        }
+        return $"slot_{slotNumber}{SAVE_EXTENSION}";
+    }
+    
     public bool AutoSave()
     {
-        SaveData saveData = CreateSaveData();
-        if (saveData == null) return false;
-        
-        saveData.saveName = $"Автосохранение - День {saveData.currentDay}";
-        
-        string fileName = $"{AUTO_SAVE_SLOT}{SAVE_EXTENSION}";
-        string filePath = Path.Combine(savePath, fileName);
-        
-        try
+        if (!Directory.Exists(savePath))
         {
-            string jsonData = JsonUtility.ToJson(saveData, true);
-            File.WriteAllText(filePath, jsonData);
-            
-            Debug.Log($"Автосохранение выполнено: День {saveData.currentDay}");
-            return true;
+            InitializeSaveSystem();
         }
-        catch (Exception e)
+        
+        SaveData saveData = CreateSaveData();
+        if (saveData == null) 
         {
-            Debug.LogError($"Ошибка автосохранения: {e.Message}");
+            Debug.LogWarning("SaveManager: Не удалось создать SaveData для автосохранения");
             return false;
         }
+        
+        // Проверяем здоровье - не сохраняем игру с 0 HP
+        if (saveData.health <= 0)
+        {
+            Debug.LogWarning("SaveManager: Автосохранение отменено - здоровье равно 0");
+            return false;
+        }
+        
+        // Автосохранение теперь использует слот 1
+        return SaveGame(AUTO_SAVE_SLOT, $"Автосохранение - День {saveData.currentDay}");
     }
     
     public void AutoSaveOnDayEnd()
     {
         if (enableAutoSave && GameManager.Instance != null)
         {
+            Debug.Log("SaveManager: Автосохранение в конце дня");
             AutoSave();
+        }
+        else
+        {
+            Debug.Log($"SaveManager: Автосохранение отключено или GameManager недоступен. enableAutoSave={enableAutoSave}, GameManager={GameManager.Instance != null}");
         }
     }
     
     public SaveData LoadGame(int slotNumber)
     {
-        if (slotNumber < 1 || slotNumber > maxSaveSlots)
+        // Проверяем что слот в допустимом диапазоне (1 - автосохранение, 2-maxSaveSlots+1 - обычные)
+        if (slotNumber < 1 || slotNumber > maxSaveSlots + 1)
         {
-            Debug.LogError($"Неверный слот сохранения: {slotNumber}");
+            Debug.LogError($"SaveManager: Неверный слот сохранения: {slotNumber}. Допустимы: 1 (автосохранение), 2-{maxSaveSlots + 1} (обычные)");
             return null;
         }
         
-        string fileName = $"slot_{slotNumber}{SAVE_EXTENSION}";
+        // Обычные слоты должны быть в диапазоне 2-maxSaveSlots+1 (слот 1 всегда доступен)
+        if (slotNumber != 1 && (slotNumber < 2 || slotNumber > maxSaveSlots + 1))
+        {
+            Debug.LogError($"SaveManager: Неверный обычный слот сохранения: {slotNumber}. Допустимы: 2-{maxSaveSlots + 1}");
+            return null;
+        }
+        
+        if (!Directory.Exists(savePath))
+        {
+            Debug.LogWarning($"SaveManager: Папка сохранений не существует, создаем новую: {savePath}");
+            InitializeSaveSystem();
+        }
+        
+        string fileName = GetSaveFileName(slotNumber);
         string filePath = Path.Combine(savePath, fileName);
         
         return LoadSaveFromFile(filePath);
@@ -165,32 +238,35 @@ public class SaveManager : MonoBehaviour
     
     public SaveData LoadAutoSave()
     {
-        string fileName = $"{AUTO_SAVE_SLOT}{SAVE_EXTENSION}";
-        string filePath = Path.Combine(savePath, fileName);
-        
-        return LoadSaveFromFile(filePath);
+        return LoadGame(AUTO_SAVE_SLOT);
     }
     
     private SaveData LoadSaveFromFile(string filePath)
     {
         if (!File.Exists(filePath))
         {
-            Debug.LogWarning($"Файл сохранения не найден: {filePath}");
-            return null;
+            Debug.Log($"SaveManager: Файл сохранения не найден: {filePath}");
+            return new SaveData("Пустой слот");
         }
-        
+
         try
         {
             string jsonData = File.ReadAllText(filePath);
             SaveData saveData = JsonUtility.FromJson<SaveData>(jsonData);
             
-            Debug.Log($"Загрузка сохранения: {saveData.saveName}");
+            if (saveData == null)
+            {
+                Debug.LogWarning($"SaveManager: Не удалось десериализовать сохранение из файла: {filePath}");
+                return new SaveData("Пустой слот");
+            }
+            
+            Debug.Log($"SaveManager: Сохранение загружено: {saveData.saveName}");
             return saveData;
         }
-        catch (Exception e)
+        catch (System.Exception e)
         {
-            Debug.LogError($"Ошибка загрузки сохранения: {e.Message}");
-            return null;
+            Debug.LogError($"SaveManager: Ошибка загрузки сохранения из файла {filePath}: {e.Message}");
+            return new SaveData("Пустой слот");
         }
     }
     
@@ -198,7 +274,7 @@ public class SaveManager : MonoBehaviour
     {
         if (GameManager.Instance == null || saveData == null)
         {
-            Debug.LogError("Невозможно применить сохранение: GameManager или SaveData отсутствуют");
+            Debug.LogWarning("SaveManager: GameManager или SaveData отсутствуют!");
             return;
         }
         
@@ -217,15 +293,24 @@ public class SaveManager : MonoBehaviour
         // Восстановление настроек
         if (SettingsManager.Instance != null)
         {
-            SettingsManager.Instance.ApplySettings(saveData);
+            Debug.Log("SaveManager: Применение настроек из сохранения");
+            SettingsManager.Instance.masterVolume = saveData.masterVolume;
+            SettingsManager.Instance.musicVolume = saveData.musicVolume;
+            SettingsManager.Instance.sfxVolume = saveData.sfxVolume;
+            SettingsManager.Instance.graphicsQuality = saveData.graphicsQuality;
+            SettingsManager.Instance.fullscreen = saveData.fullscreen;
+            SettingsManager.Instance.resolutionIndex = saveData.resolutionIndex;
+            
+            // Применяем настройки немедленно
+            SettingsManager.Instance.ApplyCurrentSettings();
         }
         
         // Обновление UI
         if (UIManager.Instance != null)
         {
-            UIManager.Instance.UpdateScore(GameManager.Instance.health);
-            UIManager.Instance.UpdateMistakes(GameManager.Instance.mistakes);
-            UIManager.Instance.UpdateDay(GameManager.Instance.currentDay);
+            UIManager.Instance.UpdateDay(saveData.currentDay);
+            UIManager.Instance.UpdateScore(saveData.health);
+            UIManager.Instance.UpdateMistakes(saveData.mistakes);
             
             if (GameManager.Instance.IsTimerDayPublic(GameManager.Instance.currentDay))
             {
@@ -238,14 +323,15 @@ public class SaveManager : MonoBehaviour
             }
         }
         
-        Debug.Log($"Сохранение '{saveData.saveName}' загружено");
+        Debug.Log($"SaveManager: Сохранение '{saveData.saveName}' применено");
     }
     
     public List<SaveData> GetAllSaves()
     {
         List<SaveData> saves = new List<SaveData>();
         
-        for (int i = 1; i <= maxSaveSlots; i++)
+        // Добавляем только обычные слоты (2-maxSaveSlots+1), автосохранение не показываем
+        for (int i = 2; i <= maxSaveSlots + 1; i++)
         {
             SaveData save = LoadGame(i);
             if (save != null)
@@ -255,7 +341,7 @@ public class SaveManager : MonoBehaviour
             else
             {
                 // Добавляем пустой слот для отображения в UI
-                saves.Add(new SaveData($"Пустой слот {i}"));
+                saves.Add(new SaveData($"Пустой слот {i - 1}"));
             }
         }
         
@@ -269,13 +355,21 @@ public class SaveManager : MonoBehaviour
     
     public bool DeleteSave(int slotNumber)
     {
-        if (slotNumber < 1 || slotNumber > maxSaveSlots)
+        // Проверяем что слот в допустимом диапазоне (0 - автосохранение, 1-maxSaveSlots - обычные)
+        if (slotNumber < 0 || slotNumber > maxSaveSlots)
         {
-            Debug.LogError($"Неверный слот сохранения: {slotNumber}");
+            Debug.LogError($"Неверный слот сохранения: {slotNumber}. Допустимы: 0 (автосохранение), 1-{maxSaveSlots} (обычные)");
             return false;
         }
         
-        string fileName = $"slot_{slotNumber}{SAVE_EXTENSION}";
+        // Обычные слоты должны быть в диапазоне 1-maxSaveSlots (слот 0 всегда доступен)
+        if (slotNumber != 0 && (slotNumber < 1 || slotNumber > maxSaveSlots))
+        {
+            Debug.LogError($"Неверный обычный слот сохранения: {slotNumber}. Допустимы: 1-{maxSaveSlots}");
+            return false;
+        }
+        
+        string fileName = GetSaveFileName(slotNumber);
         string filePath = Path.Combine(savePath, fileName);
         
         try
@@ -283,12 +377,14 @@ public class SaveManager : MonoBehaviour
             if (File.Exists(filePath))
             {
                 File.Delete(filePath);
-                Debug.Log($"Сохранение в слоте {slotNumber} удалено");
+                string slotType = slotNumber == AUTO_SAVE_SLOT ? "автосохранение" : $"слот {slotNumber - 1}";
+                Debug.Log($"Сохранение в {slotType} удалено");
                 return true;
             }
             else
             {
-                Debug.LogWarning($"Файл сохранения в слоте {slotNumber} не найден");
+                string slotType = slotNumber == AUTO_SAVE_SLOT ? "автосохранение" : $"слоте {slotNumber - 1}";
+                Debug.LogWarning($"Файл сохранения в {slotType} не найден");
                 return false;
             }
         }
@@ -301,7 +397,7 @@ public class SaveManager : MonoBehaviour
     
     public bool HasAutoSave()
     {
-        string fileName = $"{AUTO_SAVE_SLOT}{SAVE_EXTENSION}";
+        string fileName = GetSaveFileName(AUTO_SAVE_SLOT);
         string filePath = Path.Combine(savePath, fileName);
         return File.Exists(filePath);
     }

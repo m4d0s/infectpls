@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using System.Collections;
 
 public class MainMenuManager : MonoBehaviour
 {
@@ -15,8 +16,8 @@ public class MainMenuManager : MonoBehaviour
     
     [Header("Menu Panels")]
     public GameObject mainMenuPanel;
-    public GameObject saveMenuPanel;
-    public GameObject settingsMenuPanel;
+    public GameObject saveMenuPanel; // Панели для главной сцены
+    public GameObject settingsMenuPanel; // Панели для главной сцены
 
     void Start()
     {
@@ -63,23 +64,10 @@ public class MainMenuManager : MonoBehaviour
     
     private bool CheckForSaves()
     {
-        // Проверяем наличие автосохранения
+        // Кнопка "Продолжить" зависит только от автосохранения (слот 0)
         if (SaveManager.Instance != null && SaveManager.Instance.HasAutoSave())
         {
             return true;
-        }
-        
-        // Проверяем наличие обычных сохранений
-        if (SaveManager.Instance != null)
-        {
-            var saves = SaveManager.Instance.GetAllSaves();
-            foreach (var save in saves)
-            {
-                if (!save.saveName.Contains("Пустой слот"))
-                {
-                    return true;
-                }
-            }
         }
         
         return false;
@@ -94,38 +82,30 @@ public class MainMenuManager : MonoBehaviour
 
     public void ContinueGame()
     {
-        // Сначала пробуем загрузить автосохранение, если есть
+        // Кнопка "Продолжить" всегда загружает автосохранение (слот 1)
         if (SaveManager.Instance != null && SaveManager.Instance.HasAutoSave())
         {
             SaveData autoSave = SaveManager.Instance.LoadAutoSave();
-            if (autoSave != null)
+            if (autoSave != null && !autoSave.saveName.Contains("Пустой слот"))
             {
-                SaveManager.Instance.ApplySaveData(autoSave);
+                // Проверяем здоровье в сохранении
+                if (autoSave.health <= 0)
+                {
+                    Debug.LogWarning("MainMenuManager: Автосохранение с 0 HP, начинаем новую игру");
+                    NewGame();
+                    return;
+                }
+                
+                // Сохраняем данные для GameManager и загружаем сцену
+                GameManager.pendingSaveData = autoSave;
+                Debug.Log("MainMenuManager: Автосохранение сохранено для GameManager, загружаем сцену");
                 SceneManager.LoadScene("Game");
                 return;
             }
         }
         
-        // Если нет автосохранения, ищем последнее обычное сохранение
-        if (SaveManager.Instance != null)
-        {
-            var saves = SaveManager.Instance.GetAllSaves();
-            for (int i = 0; i < saves.Count; i++)
-            {
-                if (!saves[i].saveName.Contains("Пустой слот"))
-                {
-                    SaveData save = SaveManager.Instance.LoadGame(i + 1);
-                    if (save != null)
-                    {
-                        SaveManager.Instance.ApplySaveData(save);
-                        SceneManager.LoadScene("Game");
-                        return;
-                    }
-                }
-            }
-        }
-        
-        // Если нет сохранений, начинаем новую игру
+        // Если нет автосохранения, начинаем новую игру
+        Debug.LogWarning("MainMenuManager: Автосохранение не найдено, начинаем новую игру");
         NewGame();
     }
 
@@ -152,6 +132,95 @@ public class MainMenuManager : MonoBehaviour
         {
             Debug.LogWarning("SaveMenuManager не найден! Убедитесь что он добавлен на сцену.");
         }
+    }
+    
+    public void LoadLastSave()
+    {
+        if (SaveManager.Instance == null)
+        {
+            Debug.LogError("SaveManager не найден!");
+            return;
+        }
+        
+        SaveData lastSave = FindLastSave();
+        if (lastSave != null)
+        {
+            // Проверяем здоровье в сохранении
+            if (lastSave.health <= 0)
+            {
+                Debug.LogWarning("MainMenuManager: Последнее сохранение с 0 HP, начинаем новую игру");
+                NewGame();
+                return;
+            }
+            
+            // Сохраняем данные для GameManager и загружаем сцену
+            GameManager.pendingSaveData = lastSave;
+            Debug.Log("MainMenuManager: Последнее сохранение сохранено для GameManager, загружаем сцену");
+            SceneManager.LoadScene("Game");
+        }
+        else
+        {
+            Debug.LogWarning("Последнее сохранение не найдено!");
+        }
+    }
+    
+    private void CheckGameStateAfterLoad()
+    {
+        // Загружаем сцену игры сначала
+        SceneManager.LoadScene("Game");
+        
+        // Проверяем здоровье после загрузки сцены
+        StartCoroutine(CheckHealthAfterSceneLoad());
+    }
+    
+    private System.Collections.IEnumerator CheckHealthAfterSceneLoad()
+    {
+        // Ждем загрузки сцены и инициализации GameManager
+        yield return new WaitForSeconds(0.1f);
+        
+        int attempts = 0;
+        while (GameManager.Instance == null && attempts < 10)
+        {
+            yield return new WaitForSeconds(0.1f);
+            attempts++;
+        }
+        
+        if (GameManager.Instance != null && GameManager.Instance.health <= 0)
+        {
+            Debug.LogWarning("MainMenuManager: Загрузка сохранения с 0 HP, возвращаем в главное меню");
+            SceneManager.LoadScene("MainMenu");
+        }
+        else if (GameManager.Instance == null)
+        {
+            Debug.LogError("MainMenuManager: GameManager не найден после загрузки сцены");
+        }
+    }
+    
+    private SaveData FindLastSave()
+    {
+        SaveData lastSave = null;
+        System.DateTime lastTime = System.DateTime.MinValue;
+        
+        // Проверяем автосохранение
+        SaveData autoSave = SaveManager.Instance.GetAutoSave();
+        if (autoSave != null && !autoSave.saveName.Contains("Пустой слот"))
+        {
+            lastSave = autoSave;
+            lastTime = autoSave.saveTime;
+        }
+        
+        // Проверяем обычные сохранения (слоты 2-9)
+        for (int i = 2; i <= SaveManager.Instance.maxSaveSlots + 1; i++)
+        {
+            SaveData save = SaveManager.Instance.LoadGame(i);
+            if (save != null && !save.saveName.Contains("Пустой слот") && save.saveTime > lastTime)
+            {
+                lastSave = save;
+                lastTime = save.saveTime;
+            }
+        }
+        
+        return lastSave;
     }
 
     public void OpenSettings()

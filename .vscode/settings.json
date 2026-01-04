@@ -66,5 +66,9 @@
     "explorer.fileNesting.patterns": {
         "*.sln": "*.csproj",
     },
-    "dotnet.defaultSolution": "infectpls.sln"
+    "dotnet.defaultSolution": "infectpls.sln",
+    "cSpell.words": [
+        "внутриигрового",
+        "внутриигровым"
+    ]
 }

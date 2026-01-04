@@ -25,6 +25,13 @@ public class MicrobeSpawner : MonoBehaviour
         if (GameManager.Instance != null && (GameManager.Instance.isGameOver || GameManager.Instance.isDayOver))
             return;
 
+        // Проверяем, не ждем ли мы подтверждения специального дня
+        if (GameManager.Instance != null && GameManager.Instance.IsSpecialDayNeedingConfirmationPublic(GameManager.Instance.currentDay) && !GameManager.Instance.isSpecialDay)
+        {
+            // Специальный день, ждем подтверждения
+            return;
+        }
+
         if (DocumentManager.Instance != null && DocumentManager.Instance.CurrentMicrobe == null)
         {
             SpawnRandomMicrobe();
@@ -39,6 +46,13 @@ public class MicrobeSpawner : MonoBehaviour
 
             if (GameManager.Instance != null && (GameManager.Instance.isGameOver || GameManager.Instance.isDayOver))
                 continue;
+
+            // Проверяем, не ждем ли мы подтверждения специального дня
+            if (GameManager.Instance != null && GameManager.Instance.IsSpecialDayNeedingConfirmationPublic(GameManager.Instance.currentDay) && !GameManager.Instance.isSpecialDay)
+            {
+                // Специальный день, ждем подтверждения
+                continue;
+            }
 
             if (DocumentManager.Instance == null)
             {
@@ -58,7 +72,7 @@ public class MicrobeSpawner : MonoBehaviour
     }
 
     
-    private void SpawnRandomMicrobe()
+    public void SpawnRandomMicrobe()
     {
         if (microbePrefab == null) return;
 

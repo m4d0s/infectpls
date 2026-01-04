@@ -12,6 +12,11 @@ public class SettingsManager : MonoBehaviour
     public string musicVolumeParam = "MusicVolume";
     public string sfxVolumeParam = "SFXVolume";
     
+    // Запасные варианты если основные не работают
+    public string masterVolumeParamAlt = "Master";
+    public string musicVolumeParamAlt = "Music";
+    public string sfxVolumeParamAlt = "SFX";
+    
     [Header("Default Settings")]
     public float defaultMasterVolume = 1.0f;
     public float defaultMusicVolume = 0.8f;
@@ -35,10 +40,24 @@ public class SettingsManager : MonoBehaviour
         {
             Instance = this;
             InitializeSettings();
+            Debug.Log("SettingsManager: Awake() - установлен как Instance, настройки инициализированы");
         }
         else
         {
-            Destroy(gameObject);
+            var allManagers = FindObjectsByType<SettingsManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int activeCount = 0;
+            int inactiveCount = 0;
+            
+            foreach (var manager in allManagers)
+            {
+                if (manager.enabled)
+                    activeCount++;
+                else
+                    inactiveCount++;
+            }
+            
+            Debug.LogWarning($"SettingsManager: Найден дубликат! Всего экземпляров: {allManagers.Length} (активных компонентов: {activeCount}, неактивных: {inactiveCount})");
+            // НЕ уничтожаем дубликаты - оставляем предупреждение
         }
     }
     
@@ -47,6 +66,7 @@ public class SettingsManager : MonoBehaviour
         availableResolutions = Screen.resolutions;
         LoadSettings();
         ApplyCurrentSettings();
+        Debug.Log("SettingsManager: Настройки инициализированы и применены");
     }
     
     public void SetFullscreen(bool isFullscreen)
@@ -72,8 +92,12 @@ public class SettingsManager : MonoBehaviour
         masterVolume = Mathf.Clamp01(volume);
         if (audioMixer != null)
         {
-            audioMixer.SetFloat(masterVolumeParam, Mathf.Log10(masterVolume) * 20);
-            Debug.Log($"Основная громкость: {masterVolume:F2}");
+            // Пробуем основной параметр
+            if (!audioMixer.SetFloat(masterVolumeParam, Mathf.Log10(masterVolume) * 20))
+            {
+                // Если не работает, пробуем запасной вариант
+                audioMixer.SetFloat(masterVolumeParamAlt, Mathf.Log10(masterVolume) * 20);
+            }
         }
     }
     
@@ -82,8 +106,12 @@ public class SettingsManager : MonoBehaviour
         musicVolume = Mathf.Clamp01(volume);
         if (audioMixer != null)
         {
-            audioMixer.SetFloat(musicVolumeParam, Mathf.Log10(musicVolume) * 20);
-            Debug.Log($"Громкость музыки: {musicVolume:F2}");
+            // Пробуем основной параметр
+            if (!audioMixer.SetFloat(musicVolumeParam, Mathf.Log10(musicVolume) * 20))
+            {
+                // Если не работает, пробуем запасной вариант
+                audioMixer.SetFloat(musicVolumeParamAlt, Mathf.Log10(musicVolume) * 20);
+            }
         }
     }
     
@@ -92,8 +120,12 @@ public class SettingsManager : MonoBehaviour
         sfxVolume = Mathf.Clamp01(volume);
         if (audioMixer != null)
         {
-            audioMixer.SetFloat(sfxVolumeParam, Mathf.Log10(sfxVolume) * 20);
-            Debug.Log($"Громкость эффектов: {sfxVolume:F2}");
+            // Пробуем основной параметр
+            if (!audioMixer.SetFloat(sfxVolumeParam, Mathf.Log10(sfxVolume) * 20))
+            {
+                // Если не работает, пробуем запасной вариант
+                audioMixer.SetFloat(sfxVolumeParamAlt, Mathf.Log10(sfxVolume) * 20);
+            }
         }
     }
     
@@ -101,7 +133,7 @@ public class SettingsManager : MonoBehaviour
     {
         graphicsQuality = Mathf.Clamp(quality, 0, QualitySettings.names.Length - 1);
         QualitySettings.SetQualityLevel(graphicsQuality);
-        Debug.Log($"Качество графики: {QualitySettings.names[graphicsQuality]}");
+        Debug.Log($"SettingsManager: Качество графики: {QualitySettings.names[graphicsQuality]}");
     }
     
     public void ApplyCurrentSettings()

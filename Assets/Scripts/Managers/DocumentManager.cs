@@ -12,9 +12,11 @@ public class DocumentManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
+            Debug.Log("DocumentManager: Awake() - установлен как Instance");
         }
         else
         {
+            Debug.Log("DocumentManager: Уничтожен дубликат");
             Destroy(gameObject);
         }
     }
@@ -41,32 +43,29 @@ public class DocumentManager : MonoBehaviour
     {
         if (currentMicrobe == null)
         {
-            Debug.LogError("Нет текущего микроба для решения!");
+            Debug.LogWarning("DocumentManager: Нет текущего микроба для решения!");
             return;
         }
 
         bool dnaValid = CheckDNA(currentMicrobe.data);
-        bool docsValid = CheckDocuments(currentMicrobe.data);
-
-        bool isDecisionCorrect =
-            approved && !currentMicrobe.data.isDangerous && docsValid && dnaValid ||
-            !approved && (currentMicrobe.data.isDangerous || !docsValid || !dnaValid);
-
-        if (isDecisionCorrect)
-        {
-            if (approved) GameManager.Instance.ApproveMicrobe();
-            else GameManager.Instance.RejectMicrobe();
-        }
-        else
         {
             GameManager.Instance.MakeMistake();
         }
 
-        GameManager.Instance.OnMicrobeProcessed();
-
+        // Сначала сбрасываем микроб, потом вызываем обработку
         currentMicrobe.OnDecisionMade(approved);
         currentMicrobe = null;
         UIManager.Instance.HideDocuments();
+        
+        // Вызываем OnMicrobeProcessed только если игра не окончена
+        if (GameManager.Instance != null && !GameManager.Instance.isGameOver && !GameManager.Instance.isDayOver)
+        {
+            GameManager.Instance.OnMicrobeProcessed();
+        }
+        else
+        {
+            Debug.Log("DocumentManager: Игра окончена или день завершен, обработка микроба пропущена");
+        }
     }
 
     public bool CheckDNA(MicrobeData data)
