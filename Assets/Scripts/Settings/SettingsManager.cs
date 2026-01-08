@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Audio;
 using System;
+using System.Text;
 
 public class SettingsManager : MonoBehaviour
 {
@@ -8,14 +9,20 @@ public class SettingsManager : MonoBehaviour
     
     [Header("Audio Settings")]
     public AudioMixer audioMixer;
-    public string masterVolumeParam = "MasterVolume";
-    public string musicVolumeParam = "MusicVolume";
-    public string sfxVolumeParam = "SFXVolume";
+    public string masterVolumeParam = "Master";
+    public string musicVolumeParam = "Music";
+    public string sfxVolumeParam = "SFX";
     
-    // Запасные варианты если основные не работают
-    public string masterVolumeParamAlt = "Master";
-    public string musicVolumeParamAlt = "Music";
-    public string sfxVolumeParamAlt = "SFX";
+    [Header("SFX Sounds")]
+    public AudioClip uiClick;
+    public AudioClip uiHover;
+    public AudioClip uiError;
+    public AudioClip uiSuccess;
+    public AudioClip approveSound;
+    public AudioClip rejectSound;
+    public AudioClip mistakeSound;
+    
+    private AudioSource sfxSource;
     
     [Header("Default Settings")]
     public float defaultMasterVolume = 1.0f;
@@ -40,7 +47,7 @@ public class SettingsManager : MonoBehaviour
         {
             Instance = this;
             InitializeSettings();
-            Debug.Log("SettingsManager: Awake() - установлен как Instance, настройки инициализированы");
+            LogManager.Log("SettingsManager инициализирован", "SettingsManager");
         }
         else
         {
@@ -56,7 +63,7 @@ public class SettingsManager : MonoBehaviour
                     inactiveCount++;
             }
             
-            Debug.LogWarning($"SettingsManager: Найден дубликат! Всего экземпляров: {allManagers.Length} (активных компонентов: {activeCount}, неактивных: {inactiveCount})");
+            LogManager.LogWarning($"Найден дубликат! Всего экземпляров: {allManagers.Length} (активных компонентов: {activeCount}, неактивных: {inactiveCount})", "SettingsManager");
             // НЕ уничтожаем дубликаты - оставляем предупреждение
         }
     }
@@ -64,16 +71,29 @@ public class SettingsManager : MonoBehaviour
     private void InitializeSettings()
     {
         availableResolutions = Screen.resolutions;
+        
+        // Инициализируем AudioSource для SFX
+        if (sfxSource == null)
+            sfxSource = gameObject.AddComponent<AudioSource>();
+        
+        // Настраиваем микшер
+        if (audioMixer != null)
+        {
+            var sfxGroup = audioMixer.FindMatchingGroups("SFX");
+            if (sfxGroup.Length > 0)
+                sfxSource.outputAudioMixerGroup = sfxGroup[0];
+        }
+        
         LoadSettings();
         ApplyCurrentSettings();
-        Debug.Log("SettingsManager: Настройки инициализированы и применены");
+        LogManager.Log("Настройки инициализированы и применены", "SettingsManager");
     }
     
     public void SetFullscreen(bool isFullscreen)
     {
         fullscreen = isFullscreen;
         Screen.fullScreen = fullscreen;
-        Debug.Log($"Полноэкранный режим: {fullscreen}");
+        LogManager.Log($"Полноэкранный режим: {fullscreen}", "SettingsManager");
     }
     
     public void SetResolution(int index)
@@ -83,57 +103,48 @@ public class SettingsManager : MonoBehaviour
             resolutionIndex = index;
             Resolution resolution = availableResolutions[resolutionIndex];
             Screen.SetResolution(resolution.width, resolution.height, fullscreen);
-            Debug.Log($"Разрешение установлено: {resolution.width}x{resolution.height} @ {resolution.refreshRateRatio.value:F0}Hz");
+            LogManager.Log($"Разрешение установлено: {resolution.width}x{resolution.height} @ {resolution.refreshRateRatio.value:F0}Hz", "SettingsManager");
+        }
+    }
+    
+    private void SetMixerVolume(string paramName, float volume)
+    {
+        if (audioMixer == null) return;
+        
+        float dBValue = Mathf.Log10(Mathf.Clamp01(volume)) * 20;
+        
+        // Пробуем основной параметр
+        if (!audioMixer.SetFloat(paramName, dBValue))
+        {
+            // Если не работает, пробуем запасной вариант с "Volume" в конце
+            string fallbackParam = paramName + "Volume";
+            audioMixer.SetFloat(fallbackParam, dBValue);
         }
     }
     
     public void SetMasterVolume(float volume)
     {
         masterVolume = Mathf.Clamp01(volume);
-        if (audioMixer != null)
-        {
-            // Пробуем основной параметр
-            if (!audioMixer.SetFloat(masterVolumeParam, Mathf.Log10(masterVolume) * 20))
-            {
-                // Если не работает, пробуем запасной вариант
-                audioMixer.SetFloat(masterVolumeParamAlt, Mathf.Log10(masterVolume) * 20);
-            }
-        }
+        SetMixerVolume(masterVolumeParam, masterVolume);
     }
     
     public void SetMusicVolume(float volume)
     {
         musicVolume = Mathf.Clamp01(volume);
-        if (audioMixer != null)
-        {
-            // Пробуем основной параметр
-            if (!audioMixer.SetFloat(musicVolumeParam, Mathf.Log10(musicVolume) * 20))
-            {
-                // Если не работает, пробуем запасной вариант
-                audioMixer.SetFloat(musicVolumeParamAlt, Mathf.Log10(musicVolume) * 20);
-            }
-        }
+        SetMixerVolume(musicVolumeParam, musicVolume);
     }
     
     public void SetSFXVolume(float volume)
     {
         sfxVolume = Mathf.Clamp01(volume);
-        if (audioMixer != null)
-        {
-            // Пробуем основной параметр
-            if (!audioMixer.SetFloat(sfxVolumeParam, Mathf.Log10(sfxVolume) * 20))
-            {
-                // Если не работает, пробуем запасной вариант
-                audioMixer.SetFloat(sfxVolumeParamAlt, Mathf.Log10(sfxVolume) * 20);
-            }
-        }
+        SetMixerVolume(sfxVolumeParam, sfxVolume);
     }
     
     public void SetGraphicsQuality(int quality)
     {
         graphicsQuality = Mathf.Clamp(quality, 0, QualitySettings.names.Length - 1);
         QualitySettings.SetQualityLevel(graphicsQuality);
-        Debug.Log($"SettingsManager: Качество графики: {QualitySettings.names[graphicsQuality]}");
+        LogManager.Log($"Качество графики: {QualitySettings.names[graphicsQuality]}", "SettingsManager");
     }
     
     public void ApplyCurrentSettings()
@@ -180,7 +191,7 @@ public class SettingsManager : MonoBehaviour
         PlayerPrefs.SetInt("ResolutionIndex", resolutionIndex);
         PlayerPrefs.Save();
         
-        Debug.Log("Настройки сохранены");
+        LogManager.Log("Настройки сохранены", "SettingsManager");
     }
     
     public void LoadSettings()
@@ -192,7 +203,7 @@ public class SettingsManager : MonoBehaviour
         fullscreen = PlayerPrefs.GetInt("Fullscreen", defaultFullscreen ? 1 : 0) == 1;
         resolutionIndex = PlayerPrefs.GetInt("ResolutionIndex", 0);
         
-        Debug.Log("Настройки загружены");
+        LogManager.Log("Настройки загружены", "SettingsManager");
     }
     
     public Resolution[] GetAvailableResolutions()
@@ -215,6 +226,7 @@ public class SettingsManager : MonoBehaviour
         return GetResolutionString(resolutionIndex);
     }
     
+    
     public string GetGraphicsQualityString()
     {
         if (graphicsQuality >= 0 && graphicsQuality < QualitySettings.names.Length)
@@ -223,4 +235,59 @@ public class SettingsManager : MonoBehaviour
         }
         return "Неизвестное качество";
     }
+    
+    #region SFX Methods
+    
+    public void PlayUIClick()
+    {
+        if (uiClick != null && sfxSource != null)
+            sfxSource.PlayOneShot(uiClick);
+    }
+    
+    public void PlayUIHover()
+    {
+        if (uiHover != null && sfxSource != null)
+            sfxSource.PlayOneShot(uiHover);
+    }
+    
+    public void PlayUIError()
+    {
+        if (uiError != null && sfxSource != null)
+            sfxSource.PlayOneShot(uiError);
+    }
+    
+    public void PlayUISuccess()
+    {
+        if (uiSuccess != null && sfxSource != null)
+            sfxSource.PlayOneShot(uiSuccess);
+    }
+    
+    public void PlayApproveSound()
+    {
+        if (approveSound != null && sfxSource != null)
+            sfxSource.PlayOneShot(approveSound);
+    }
+    
+    public void PlayRejectSound()
+    {
+        if (rejectSound != null && sfxSource != null)
+            sfxSource.PlayOneShot(rejectSound);
+    }
+    
+    public void PlayMistakeSound()
+    {
+        if (mistakeSound != null && sfxSource != null)
+            sfxSource.PlayOneShot(mistakeSound);
+    }
+    
+    public void PlayDialogueBeep(AudioClip beepClip, float pitch = 1f, float volume = 1f)
+    {
+        if (beepClip != null && sfxSource != null)
+        {
+            sfxSource.pitch = pitch;
+            sfxSource.PlayOneShot(beepClip, volume);
+        }
+    }
+    
+    #endregion
 }

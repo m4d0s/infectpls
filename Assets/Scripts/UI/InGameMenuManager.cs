@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 using System.Collections.Generic;
+using System.Text;
 
 public class InGameMenuManager : MonoBehaviour
 {
@@ -58,7 +59,7 @@ public class InGameMenuManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
-            Debug.Log("InGameMenuManager: Awake() - установлен как Instance");
+            LogManager.Log("InGameMenuManager инициализирован", "InGameMenuManager");
         }
         else
         {
@@ -74,7 +75,7 @@ public class InGameMenuManager : MonoBehaviour
                     inactiveCount++;
             }
             
-            Debug.LogWarning($"InGameMenuManager: Найден дубликат! Всего экземпляров: {allManagers.Length} (активных компонентов: {activeCount}, неактивных: {inactiveCount})");
+            LogManager.LogWarning($"Найден дубликат! Всего экземпляров: {allManagers.Length} (активных компонентов: {activeCount}, неактивных: {inactiveCount})", "InGameMenuManager");
             // НЕ уничтожаем дубликаты - оставляем предупреждение
         }
     }
@@ -86,15 +87,16 @@ public class InGameMenuManager : MonoBehaviour
         UpdateQuickSaveStatus();
         
         // Проверяем состояние кнопок после настройки
-        Debug.Log("=== ПРОВЕРКА СОСТОЯНИЯ КНОПОК ===");
-        Debug.Log("saveGameButton.onClick.GetPersistentEventCount(): " + (saveGameButton != null ? saveGameButton.onClick.GetPersistentEventCount().ToString() : "null"));
-        Debug.Log("settingsButton.onClick.GetPersistentEventCount(): " + (settingsButton != null ? settingsButton.onClick.GetPersistentEventCount().ToString() : "null"));
+        StringBuilder buttonStatus = new StringBuilder();
+        buttonStatus.AppendLine("=== ПРОВЕРКА СОСТОЯНИЯ КНОПОК ===");
+        buttonStatus.AppendLine($"saveGameButton: {(saveGameButton != null ? $"{saveGameButton.onClick.GetPersistentEventCount()} persistent events" : "null")}");
+        buttonStatus.AppendLine($"settingsButton: {(settingsButton != null ? $"{settingsButton.onClick.GetPersistentEventCount()} persistent events" : "null")}");
         
         if (saveGameButton != null && saveGameButton.onClick.GetPersistentEventCount() > 0)
         {
             for (int i = 0; i < saveGameButton.onClick.GetPersistentEventCount(); i++)
             {
-                Debug.Log("saveGameButton persistent event " + i + ": " + saveGameButton.onClick.GetPersistentMethodName(i));
+                buttonStatus.AppendLine($"  saveGameButton event {i}: {saveGameButton.onClick.GetPersistentMethodName(i)}");
             }
         }
         
@@ -102,13 +104,11 @@ public class InGameMenuManager : MonoBehaviour
         {
             for (int i = 0; i < settingsButton.onClick.GetPersistentEventCount(); i++)
             {
-                Debug.Log("settingsButton persistent event " + i + ": " + settingsButton.onClick.GetPersistentMethodName(i));
+                buttonStatus.AppendLine($"  settingsButton event {i}: {settingsButton.onClick.GetPersistentMethodName(i)}");
             }
         }
         
-        // Также проверяем количество динамических слушателей
-        Debug.Log("saveGameButton dynamic listeners: " + (saveGameButton != null ? saveGameButton.onClick.GetPersistentEventCount().ToString() : "null"));
-        Debug.Log("settingsButton dynamic listeners: " + (settingsButton != null ? settingsButton.onClick.GetPersistentEventCount().ToString() : "null"));
+        LogManager.Log(buttonStatus.ToString(), "InGameMenuManager");
     }
     
     private void Update()
@@ -133,19 +133,18 @@ public class InGameMenuManager : MonoBehaviour
     
     private void SetupButtons()
     {
-        Debug.Log("SetupButtons вызван");
+        StringBuilder setupLog = new StringBuilder();
+        setupLog.AppendLine("=== НАСТРОЙКА КНОПОК ===");
         
         // Сначала очищаем все слушатели чтобы избежать конфликтов
         if (saveGameButton != null) 
         {
             saveGameButton.onClick.RemoveAllListeners();
-            // Также очищаем постоянные события из инспектора
             saveGameButton.onClick = new Button.ButtonClickedEvent();
         }
         if (settingsButton != null) 
         {
             settingsButton.onClick.RemoveAllListeners();
-            // Также очищаем постоянные события из инспектора
             settingsButton.onClick = new Button.ButtonClickedEvent();
         }
         
@@ -153,41 +152,41 @@ public class InGameMenuManager : MonoBehaviour
         if (resumeButton != null) 
         {
             resumeButton.onClick.AddListener(ResumeGame);
-            Debug.Log("resumeButton настроен");
+            setupLog.AppendLine("✓ resumeButton настроен");
         }
         else
         {
-            Debug.LogError("resumeButton равен null!");
+            setupLog.AppendLine("✗ resumeButton равен null!");
         }
             
         if (saveGameButton != null) 
         {
             saveGameButton.onClick.AddListener(ShowSaveMenu);
-            Debug.Log("saveGameButton настроен на ShowSaveMenu");
+            setupLog.AppendLine("✓ saveGameButton настроен на ShowSaveMenu");
         }
         else
         {
-            Debug.LogError("saveGameButton равен null!");
+            setupLog.AppendLine("✗ saveGameButton равен null!");
         }
             
         if (loadGameButton != null) 
         {
             loadGameButton.onClick.AddListener(ShowLoadMenu);
-            Debug.Log("loadGameButton настроен");
+            setupLog.AppendLine("✓ loadGameButton настроен");
         }
         else
         {
-            Debug.LogError("loadGameButton равен null!");
+            setupLog.AppendLine("✗ loadGameButton равен null!");
         }
             
         if (settingsButton != null) 
         {
             settingsButton.onClick.AddListener(ShowSettingsMenu);
-            Debug.Log("settingsButton настроен на ShowSettingsMenu");
+            setupLog.AppendLine("✓ settingsButton настроен на ShowSettingsMenu");
         }
         else
         {
-            Debug.LogError("settingsButton равен null!");
+            setupLog.AppendLine("✗ settingsButton равен null!");
         }
             
         if (mainMenuButton != null) mainMenuButton.onClick.AddListener(() => ShowConfirmation("Вернуться в главное меню? Несохранённый прогресс будет потерян.", ReturnToMainMenu));
@@ -207,7 +206,7 @@ public class InGameMenuManager : MonoBehaviour
         if (settingsBackButton != null) settingsBackButton.onClick.AddListener(HideSettingsMenu);
         if (backButtonSaveMenu != null) backButtonSaveMenu.onClick.AddListener(HideSaveMenu);
         
-        Debug.Log("SetupButtons завершен");
+        LogManager.Log(setupLog.ToString(), "InGameMenuManager");
     }
     
     public void TogglePause()
@@ -224,9 +223,12 @@ public class InGameMenuManager : MonoBehaviour
     
     public void PauseGame()
     {
-        Debug.Log("PauseGame вызван");
+        StringBuilder pauseLog = new StringBuilder();
+        pauseLog.AppendLine("=== ПАУЗА ИГРЫ ===");
+        
         isPaused = true;
         Time.timeScale = 0f;
+        pauseLog.AppendLine($"Time.timeScale установлен в {Time.timeScale}");
         
         // Скрываем все меню КРОМЕ того что может быть уже активно
         if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
@@ -238,11 +240,11 @@ public class InGameMenuManager : MonoBehaviour
         if (pauseMenuPanel != null)
         {
             pauseMenuPanel.SetActive(true);
-            Debug.Log("pauseMenuPanel.SetActive(true) выполнен");
+            pauseLog.AppendLine("✓ pauseMenuPanel активирован");
         }
         else
         {
-            Debug.LogError("pauseMenuPanel равен null!");
+            pauseLog.AppendLine("✗ pauseMenuPanel равен null!");
         }
         
         // Обновляем статус быстрого сохранения
@@ -252,9 +254,10 @@ public class InGameMenuManager : MonoBehaviour
         if (pauseTitleText != null && GameManager.Instance != null)
         {
             pauseTitleText.text = $"ПАУЗА - День {GameManager.Instance.currentDay}";
+            pauseLog.AppendLine($"Заголовок обновлен: {pauseTitleText.text}");
         }
         
-        Debug.Log("InGameMenuManager: Игра поставлена на паузу, Time.timeScale = " + Time.timeScale);
+        LogManager.Log(pauseLog.ToString(), "InGameMenuManager");
     }
     
     public void ResumeGame()
@@ -262,7 +265,7 @@ public class InGameMenuManager : MonoBehaviour
         isPaused = false;
         Time.timeScale = 1f;
         HideAllMenus();
-        Debug.Log("InGameMenuManager: Игра возобновлена");
+        LogManager.Log("Игра возобновлена", "InGameMenuManager");
     }
     
     private void HideAllMenus()
@@ -275,32 +278,38 @@ public class InGameMenuManager : MonoBehaviour
     
     public void ShowSaveMenu()
     {
-        Debug.Log("ShowSaveMenu вызван, isPaused = " + isPaused);
+        StringBuilder saveMenuLog = new StringBuilder();
+        saveMenuLog.AppendLine("=== МЕНЮ СОХРАНЕНИЯ ===");
         
         // Если игра не на паузе, ставим на паузу
         if (!isPaused)
         {
             PauseGame();
+            saveMenuLog.AppendLine("Игра автоматически поставлена на паузу");
         }
+        
+        saveMenuLog.AppendLine($"Состояние паузы: {isPaused}");
         
         // Скрываем все меню кроме паузы
         HideAllMenus();
         ShowPauseMenu(); // Показываем меню паузы как основное
         
+        // Показываем меню сохранений
         if (saveMenuPanel != null)
         {
             saveMenuPanel.SetActive(true);
-            Debug.Log("saveMenuPanel.SetActive(true) выполнен");
+            saveMenuLog.AppendLine("✓ saveMenuPanel активирован");
             
             // Создаем слоты сохранений для внутриигрового меню
             RefreshSaveSlots();
+            saveMenuLog.AppendLine("Слоты сохранений обновлены");
         }
         else
         {
-            Debug.LogError("saveMenuPanel равен null!");
+            saveMenuLog.AppendLine("✗ saveMenuPanel равен null!");
         }
         
-        Debug.Log("ShowSaveMenu завершен, isPaused = " + isPaused);
+        LogManager.Log(saveMenuLog.ToString(), "InGameMenuManager");
     }
     
     public void ShowLoadMenu()
@@ -311,14 +320,17 @@ public class InGameMenuManager : MonoBehaviour
     
     public void ShowSettingsMenu()
     {
-        Debug.Log("ShowSettingsMenu вызван, isPaused = " + isPaused);
+        StringBuilder settingsLog = new StringBuilder();
+        settingsLog.AppendLine("=== МЕНЮ НАСТРОЕК ===");
         
         // Если игра не на паузе, ставим на паузу
         if (!isPaused)
         {
-            Debug.Log("Игра не на паузе, ставим на паузу");
             PauseGame();
+            settingsLog.AppendLine("Игра автоматически поставлена на паузу");
         }
+        
+        settingsLog.AppendLine($"Состояние паузы: {isPaused}");
         
         // Сначала скрываем другие меню, потом показываем нужное
         if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
@@ -329,15 +341,48 @@ public class InGameMenuManager : MonoBehaviour
         if (settingsMenuPanel != null)
         {
             settingsMenuPanel.SetActive(true);
-            Debug.Log("settingsMenuPanel.SetActive(true) выполнен");
+            settingsLog.AppendLine("✓ settingsMenuPanel активирован");
             LoadSettingsToUI();
+            settingsLog.AppendLine("Настройки загружены в UI");
         }
         else
         {
-            Debug.LogError("settingsMenuPanel равен null!");
+            settingsLog.AppendLine("✗ settingsMenuPanel равен null!");
         }
         
-        Debug.Log("ShowSettingsMenu завершен, isPaused = " + isPaused);
+        LogManager.Log(settingsLog.ToString(), "InGameMenuManager");
+    }
+    
+    public void ShowEncyclopedia()
+    {
+        StringBuilder encyclopediaLog = new StringBuilder();
+        encyclopediaLog.AppendLine("=== ЭНЦИКЛОПЕДИЯ ===");
+        
+        // Если игра не на паузе, ставим на паузу
+        if (!isPaused)
+        {
+            PauseGame();
+            encyclopediaLog.AppendLine("Игра автоматически поставлена на паузу");
+        }
+        
+        encyclopediaLog.AppendLine($"Состояние паузы: {isPaused}");
+        
+        // Скрываем все меню
+        HideAllMenus();
+        
+        // Показываем энциклопедию через EncyclopediaManager
+        if (EncyclopediaManager.Instance != null)
+        {
+            EncyclopediaManager.Instance.ToggleEncyclopedia();
+            encyclopediaLog.AppendLine("✓ EncyclopediaManager.ToggleEncyclopedia() вызван");
+        }
+        else
+        {
+            encyclopediaLog.AppendLine("✗ EncyclopediaManager.Instance равен null!");
+            Debug.LogWarning("EncyclopediaManager не найден! Убедитесь что он добавлен на сцену.");
+        }
+        
+        LogManager.Log(encyclopediaLog.ToString(), "InGameMenuManager");
     }
     
     public void ShowConfirmation(string message, System.Action action)
@@ -381,6 +426,9 @@ public class InGameMenuManager : MonoBehaviour
     
     public void QuickSave()
     {
+        StringBuilder quickSaveLog = new StringBuilder();
+        quickSaveLog.AppendLine("=== БЫСТРОЕ СОХРАНЕНИЕ ===");
+        
         if (GameManager.Instance != null)
         {
             GameManager.Instance.QuickSave();
@@ -391,14 +439,24 @@ public class InGameMenuManager : MonoBehaviour
             {
                 quickSaveStatusText.text = "Быстрое сохранение выполнено!";
                 quickSaveStatusText.color = Color.green;
+                quickSaveLog.AppendLine("✓ Уведомление показано");
             }
             
-            Debug.Log("Быстрое сохранение выполнено");
+            quickSaveLog.AppendLine("✓ Быстрое сохранение выполнено успешно");
         }
+        else
+        {
+            quickSaveLog.AppendLine("✗ GameManager.Instance равен null!");
+        }
+        
+        LogManager.Log(quickSaveLog.ToString(), "InGameMenuManager");
     }
     
     public void QuickLoad()
     {
+        StringBuilder quickLoadLog = new StringBuilder();
+        quickLoadLog.AppendLine("=== БЫСТРАЯ ЗАГРУЗКА ===");
+        
         if (GameManager.Instance != null)
         {
             GameManager.Instance.QuickLoad();
@@ -408,13 +466,21 @@ public class InGameMenuManager : MonoBehaviour
             {
                 quickSaveStatusText.text = "Быстрая загрузка выполнена!";
                 quickSaveStatusText.color = Color.cyan;
+                quickLoadLog.AppendLine("✓ Уведомление показано");
             }
             
-            Debug.Log("Быстрая загрузка выполнена");
+            quickLoadLog.AppendLine("✓ Быстрая загрузка выполнена успешно");
             
             // Возобновляем игру после загрузки
             ResumeGame();
+            quickLoadLog.AppendLine("✓ Игра автоматически возобновлена");
         }
+        else
+        {
+            quickLoadLog.AppendLine("✗ GameManager.Instance равен null!");
+        }
+        
+        LogManager.Log(quickLoadLog.ToString(), "InGameMenuManager");
     }
     
     private void UpdateQuickSaveStatus()
@@ -569,7 +635,7 @@ public class InGameMenuManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError("settingsMenuPanel равен null!");
+            LogManager.LogError("settingsMenuPanel равен null!", "InGameMenuManager");
         }
         
         // Показываем меню паузы если игра на паузе
@@ -595,7 +661,7 @@ public class InGameMenuManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError("saveMenuPanel равен null!");
+            LogManager.LogError("saveMenuPanel равен null!", "InGameMenuManager");
         }
         
         // Очищаем слоты при закрытии меню

@@ -18,6 +18,7 @@ public class MainMenuManager : MonoBehaviour
     public GameObject mainMenuPanel;
     public GameObject saveMenuPanel; // Панели для главной сцены
     public GameObject settingsMenuPanel; // Панели для главной сцены
+    public GameObject encyclopediaPanel; // Панель энциклопедии
 
     void Start()
     {
@@ -241,8 +242,32 @@ public class MainMenuManager : MonoBehaviour
     public void OpenLibrary()
     {
         Debug.Log("Open library");
-        // TODO: Реализовать библиотеку микробов
-        // SceneManager.LoadScene("Library");
+        
+        // Показываем/скрываем панель энциклопедии
+        if (encyclopediaPanel != null)
+        {
+            bool isActive = encyclopediaPanel.activeSelf;
+            encyclopediaPanel.SetActive(!isActive);
+            
+            // Скрываем/показываем главное меню
+            if (mainMenuPanel != null)
+                mainMenuPanel.SetActive(isActive); // Показываем главное меню когда энциклопедия закрывается
+                
+            Debug.Log($"MainMenuManager: Энциклопедия {(isActive ? "скрыта" : "показана")}");
+        }
+        else
+        {
+            // Если панель не назначена, используем EncyclopediaManager
+            if (EncyclopediaManager.Instance != null)
+            {
+                EncyclopediaManager.Instance.ToggleEncyclopedia();
+                Debug.Log("MainMenuManager: EncyclopediaManager.ToggleEncyclopedia() вызван");
+            }
+            else
+            {
+                Debug.LogWarning("MainMenuManager: EncyclopediaPanel не назначен и EncyclopediaManager не найден!");
+            }
+        }
     }
 
     public void ExitGame()

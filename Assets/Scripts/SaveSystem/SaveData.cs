@@ -30,6 +30,9 @@ public class SaveData
     public bool fullscreen = true;
     public int resolutionIndex = 0;
     
+    [Header("Encyclopedia Data")]
+    public string encyclopediaDataJson;
+    
     public SaveData()
     {
         saveTime = DateTime.Now;

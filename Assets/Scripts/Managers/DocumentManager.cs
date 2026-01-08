@@ -1,5 +1,6 @@
 using UnityEngine;
-using System.Collections.Generic; // Добавляем эту строку!
+using System.Collections.Generic;
+using System.Text;
 
 public class DocumentManager : MonoBehaviour
 {
@@ -12,11 +13,11 @@ public class DocumentManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
-            Debug.Log("DocumentManager: Awake() - установлен как Instance");
+            LogManager.Log("DocumentManager инициализирован", "DocumentManager");
         }
         else
         {
-            Debug.Log("DocumentManager: Уничтожен дубликат");
+            LogManager.Log("DocumentManager: уничтожен дубликат", "DocumentManager");
             Destroy(gameObject);
         }
     }
@@ -26,7 +27,7 @@ public class DocumentManager : MonoBehaviour
     public void SetCurrentMicrobe(MicrobeController microbe)
     {
         currentMicrobe = microbe;
-        Debug.Log($"DocumentManager: установлен текущий микроб {microbe.data.microbeName}");
+        LogManager.Log($"Установлен текущий микроб: {microbe.data.microbeName}", "DocumentManager");
     }
 
     public void ApproveCurrentMicrobe()
@@ -43,13 +44,56 @@ public class DocumentManager : MonoBehaviour
     {
         if (currentMicrobe == null)
         {
-            Debug.LogWarning("DocumentManager: Нет текущего микроба для решения!");
+            LogManager.LogWarning("Нет текущего микроба для решения!", "DocumentManager");
             return;
         }
 
         bool dnaValid = CheckDNA(currentMicrobe.data);
+        bool documentsValid = CheckDocuments(currentMicrobe.data);
+        
+        // Определяем правильное решение
+        bool shouldApprove = dnaValid && documentsValid && !currentMicrobe.data.isDangerous && !currentMicrobe.data.hasForgedDocuments;
+        
+        // Ошибка засчитывается если игрок принял неверное решение
+        bool wasMistake = approved != shouldApprove;
+        
+        // Комплексный лог решения
+        LogManager.LogMicrobeDecision(currentMicrobe.data, dnaValid, documentsValid, approved, shouldApprove);
+        
+        // Проигрываем звук действия
+        if (SettingsManager.Instance != null)
+        {
+            if (wasMistake)
+            {
+                SettingsManager.Instance.PlayMistakeSound();
+            }
+            else if (approved)
+            {
+                SettingsManager.Instance.PlayApproveSound();
+            }
+            else
+            {
+                SettingsManager.Instance.PlayRejectSound();
+            }
+        }
+        
+        // Обновляем энциклопедию
+        if (EncyclopediaManager.Instance != null)
+        {
+            EncyclopediaManager.Instance.OnMicrobeEncountered(currentMicrobe.data, wasMistake, approved);
+        }
+        
+        if (wasMistake)
         {
             GameManager.Instance.MakeMistake();
+        }
+        else if (approved)
+        {
+            GameManager.Instance.ApproveMicrobe();
+        }
+        else
+        {
+            GameManager.Instance.RejectMicrobe();
         }
 
         // Сначала сбрасываем микроб, потом вызываем обработку
@@ -72,12 +116,12 @@ public class DocumentManager : MonoBehaviour
     {
         if (string.IsNullOrEmpty(data.passportDNA) || string.IsNullOrEmpty(data.realDNA))
         {
-            Debug.Log("DNA отсутствует");
+            LogManager.Log("DNA отсутствует", "DocumentManager");
             return false;
         }
 
         bool match = data.passportDNA == data.realDNA;
-        Debug.Log(match ? "DNA совпадает" : "DNA НЕ совпадает");
+        LogManager.Log($"DNA проверка: {(match ? "совпадает" : "НЕ совпадает")}", "DocumentManager");
         return match;
     }
 
@@ -111,16 +155,10 @@ public class DocumentManager : MonoBehaviour
         if (data.hasExtraFakeDocument)
             errors.Add("Обнаружен поддельный документ");
 
-        if (errors.Count > 0)
-        {
-            Debug.Log($"ПРОВЕРКА НЕ ПРОЙДЕНА. Ошибки: {string.Join(", ", errors)}");
-            return false;
-        }
-        else
-        {
-            Debug.Log("ПРОВЕРКА ПРОЙДЕНА УСПЕШНО");
-            return true;
-        }
+        // Комплексный лог проверки документов
+        LogManager.LogDocumentCheck(data, errors);
+
+        return errors.Count == 0;
     }
 
     private void Update()
@@ -136,15 +174,18 @@ public class DocumentManager : MonoBehaviour
     {
         if (currentMicrobe != null)
         {
-            Debug.Log($"=== ИНФО О МИКРОБЕ ===");
-            Debug.Log($"Имя: {currentMicrobe.data.microbeName}");
-            Debug.Log($"Тип: {currentMicrobe.data.type}");
-            Debug.Log($"Опасен: {currentMicrobe.data.isDangerous}");
-            Debug.Log($"Нужна справка: {currentMicrobe.data.needsVaccineCertificate}");
-            Debug.Log($"Есть справка: {currentMicrobe.data.hasVaccineCertificate}");
-            Debug.Log($"Поддельные доки: {currentMicrobe.data.hasForgedDocuments}");
-            Debug.Log($"DNA паспорта: {currentMicrobe.data.passportDNA}");
-            Debug.Log($"DNA реальный: {currentMicrobe.data.realDNA}");
+            StringBuilder info = new StringBuilder();
+            info.AppendLine("=== ИНФО О МИКРОБЕ ===");
+            info.AppendLine($"Имя: {currentMicrobe.data.microbeName}");
+            info.AppendLine($"Тип: {currentMicrobe.data.type}");
+            info.AppendLine($"Опасен: {currentMicrobe.data.isDangerous}");
+            info.AppendLine($"Нужна справка: {currentMicrobe.data.needsVaccineCertificate}");
+            info.AppendLine($"Есть справка: {currentMicrobe.data.hasVaccineCertificate}");
+            info.AppendLine($"Поддельные доки: {currentMicrobe.data.hasForgedDocuments}");
+            info.AppendLine($"DNA паспорта: {currentMicrobe.data.passportDNA}");
+            info.AppendLine($"DNA реальный: {currentMicrobe.data.realDNA}");
+            
+            LogManager.Log(info.ToString(), "DocumentManager");
         }
     }
 }

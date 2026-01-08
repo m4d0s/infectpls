@@ -12,7 +12,7 @@ public class MicrobeSpawner : MonoBehaviour
     
     [Header("Generation Settings")]
     public bool useGenerationSystem = false;
-    public MicrobeGenerationTemplate generationTemplate;
+    public GenerativeMicrobeData generationTemplate;
     public bool preferGeneratedMicrobes = true;
     public float generatedMicrobeProbability = 0.7f;
 
@@ -113,6 +113,18 @@ public class MicrobeSpawner : MonoBehaviour
     
     private MicrobeData GetMicrobeData()
     {
+        // Проверяем генеративных микробов
+        if (EncyclopediaManager.Instance != null)
+        {
+            int currentDay = GameManager.Instance != null ? GameManager.Instance.currentDay : 1;
+            MicrobeData generatedMicrobe = EncyclopediaManager.Instance.TryGenerateMicrobe(currentDay);
+            
+            if (generatedMicrobe != null)
+            {
+                return generatedMicrobe;
+            }
+        }
+        
         if (useGenerationSystem && MicrobeGenerator.Instance != null)
         {
             bool useGenerated = preferGeneratedMicrobes ? 

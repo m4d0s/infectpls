@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 
 public class UIManager : MonoBehaviour
 {
@@ -71,6 +72,7 @@ public class UIManager : MonoBehaviour
     public Button questionAppearanceButton; // "У вас странный вид..."
     public Button approveImmediatelyButton; // "Проходите"  
     public Button rejectImmediatelyButton;  // "Отказать"
+    public Button encyclopediaButton;        // "Энциклопедия"
     
     private MicrobeController currentMicrobe;
     private Coroutine showButtonsCoroutine;
@@ -91,7 +93,7 @@ public class UIManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
-            Debug.Log("UIManager: Awake() - установлен как Instance");
+            LogManager.Log("UIManager инициализирован", "UIManager");
         }
     }
     
@@ -115,7 +117,7 @@ public class UIManager : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("UIManager: GameManager.Instance не найден!");
+            LogManager.LogWarning("GameManager.Instance не найден!", "UIManager");
         }
         
         documentPanel.SetActive(false);
@@ -132,12 +134,14 @@ public class UIManager : MonoBehaviour
         questionAppearanceButton.onClick.AddListener(OnQuestionAppearance);
         approveImmediatelyButton.onClick.AddListener(OnApproveImmediately);
         rejectImmediatelyButton.onClick.AddListener(OnRejectImmediately);
+        encyclopediaButton.onClick.AddListener(OnEncyclopediaButton);
         
         // Устанавливаем текст кнопок ОДИН РАЗ
         askDocumentsButton.GetComponentInChildren<TextMeshProUGUI>().text = "Документы";
         questionAppearanceButton.GetComponentInChildren<TextMeshProUGUI>().text = "У вас странный вид...";
         approveImmediatelyButton.GetComponentInChildren<TextMeshProUGUI>().text = "Проходите";
         rejectImmediatelyButton.GetComponentInChildren<TextMeshProUGUI>().text = "Отказать";
+        encyclopediaButton.GetComponentInChildren<TextMeshProUGUI>().text = "Энциклопедия";
     
         checkDNAButton.onClick.AddListener(OnCheckDNA);
         checkDNAButton.GetComponentInChildren<TextMeshProUGUI>().text = "Проверить ДНК";
@@ -152,7 +156,7 @@ public class UIManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogError("InGameMenuManager.Instance не найден!");
+                    LogManager.LogError("InGameMenuManager.Instance не найден!", "UIManager");
                 }
             });
         }
@@ -175,7 +179,7 @@ public class UIManager : MonoBehaviour
 
         if (DocumentManager.Instance == null || currentMicrobe?.data == null)
         {
-            Debug.LogError("DocumentManager или currentMicrobe отсутствуют!");
+            LogManager.LogError("DocumentManager или currentMicrobe отсутствуют!", "UIManager");
             return;
         }
 
@@ -208,7 +212,7 @@ public class UIManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError("DialogueManager отсутствует!");
+            LogManager.LogError("DialogueManager отсутствует!", "UIManager");
             ShowPlayerResponseOptions(currentMicrobe);
         }
     }
@@ -309,6 +313,27 @@ public class UIManager : MonoBehaviour
         if (DocumentManager.Instance != null)
         {
             DocumentManager.Instance.RejectCurrentMicrobe();
+        }
+    }
+    
+    private void OnEncyclopediaButton()
+    {
+        LogManager.Log("UIManager: Нажата кнопка энциклопедии", "UIManager");
+        
+        // Показываем энциклопедию через EncyclopediaManager
+        if (EncyclopediaManager.Instance != null)
+        {
+            EncyclopediaManager.Instance.ToggleEncyclopedia();
+            
+            // Воспроизводим звук открытия
+            if (SettingsManager.Instance != null)
+            {
+                SettingsManager.Instance.PlayUIClick();
+            }
+        }
+        else
+        {
+            LogManager.LogWarning("UIManager: EncyclopediaManager не найден!", "UIManager");
         }
     }
 
@@ -428,27 +453,27 @@ public class UIManager : MonoBehaviour
             healthSlider.value = Mathf.Clamp(score, 0, maxHealth);
         }
         
-        Debug.Log($"UIManager: Обновлен счет: {score}/{maxHealth}");
+        LogManager.LogUIAction("Обновлен счет", $"{score}/{maxHealth}");
     }
 
     public void UpdateMistakes(int mistakes)
     {
         mistakesText.text = $"Mistakes: {mistakes}";
-        Debug.Log($"UIManager: Обновлены ошибки: {mistakes}");
+        LogManager.LogUIAction("Обновлены ошибки", mistakes.ToString());
     }
 
     public void UpdateDay(int day)
     {
         currentDayNumber = day;
         RefreshDayInfoText();
-        Debug.Log($"UIManager: Обновлен день: {day}");
+        LogManager.LogUIAction("Обновлен день", day.ToString());
     }
 
     public void UpdateMicrobeCounter(int remaining)
     {
         lastBacteriaCounterValue = remaining;
         RefreshDayInfoText();
-        Debug.Log($"UIManager: Обновлен счетчик микробов: {remaining}");
+        LogManager.LogUIAction("Обновлен счетчик микробов", remaining.ToString());
     }
 
     public void UpdateTime(float secondsRemaining)
