@@ -50,9 +50,23 @@ public class GameManager : MonoBehaviour
     }
 
     // Публичный метод для проверки дней, требующих подтверждения
-    public bool IsSpecialDayNeedingConfirmationPublic(int dayNumber)
+    public static void ResetGame()
     {
-        return IsSpecialDayNeedingConfirmation(dayNumber);
+        Debug.Log("GameManager: сброс игры");
+        
+        // Сбрасываем все переменные игры
+        Instance.currentDay = 1;
+        Instance.health = 100;
+        Instance.mistakes = 0;
+        Instance.timeLimit = 300f;
+        Instance.microbesProcessed = 0;
+        
+        Debug.Log("GameManager: игра сброшена до начальных значений");
+    }
+    
+    public static bool IsSpecialDayNeedingConfirmationPublic(int dayNumber)
+    {
+        return Instance.IsSpecialDayNeedingConfirmation(dayNumber);
     }
 
     private bool HasActiveMicrobe()

@@ -10,6 +10,10 @@ public class MicrobeGenerator : MonoBehaviour
     [Header("Default Settings")]
     public GenerativeMicrobeData defaultTemplate;
     
+    [Header("Fallback Generation")]
+    public bool enableFallbackGeneration = true;
+    public float fallbackGenerationChance = 0.3f;
+    
     private static MicrobeGenerator _instance;
     public static MicrobeGenerator Instance
     {
@@ -47,10 +51,15 @@ public class MicrobeGenerator : MonoBehaviour
             template = defaultTemplate;
             if (template == null && generationTemplates.Count > 0)
             {
-                template = generationTemplates[Random.Range(0, generationTemplates.Count)];
+                template = generationTemplates[UnityEngine.Random.Range(0, generationTemplates.Count)];
             }
             if (template == null)
             {
+                // Используем fallback генерацию если включена
+                if (enableFallbackGeneration)
+                {
+                    return GenerateFallbackMicrobe();
+                }
                 Debug.LogError("MicrobeGenerator: No template available for generation");
                 return null;
             }
@@ -58,6 +67,39 @@ public class MicrobeGenerator : MonoBehaviour
         
         // Используем встроенный метод генерации
         return template.GenerateMicrobeData();
+    }
+    
+    private MicrobeData GenerateFallbackMicrobe()
+    {
+        if (!enableFallbackGeneration) return null;
+        
+        if (UnityEngine.Random.value > fallbackGenerationChance) return null;
+        
+        // Используем новые классы микробов
+        int classIndex = UnityEngine.Random.Range(0, 5); // 5 классов
+        var microbe = MicrobeClasses.RandomClassSelector.CreateMicrobeFromClass(classIndex);
+        
+        Debug.Log($"Сгенерирован микроб из класса {classIndex}: {microbe.microbeName} ({microbe.type})");
+        
+        return microbe;
+    }
+    
+    private string GenerateStructuredDNA()
+    {
+        string prefix = MicrobeNamesAndTraits.DnaPrefixes[UnityEngine.Random.Range(0, MicrobeNamesAndTraits.DnaPrefixes.Count)];
+        string midPart = MicrobeNamesAndTraits.DnaMidParts[UnityEngine.Random.Range(0, MicrobeNamesAndTraits.DnaMidParts.Count)];
+        string suffix = MicrobeNamesAndTraits.DnaSuffixes[UnityEngine.Random.Range(0, MicrobeNamesAndTraits.DnaSuffixes.Count)];
+        
+        return prefix + midPart + suffix;
+    }
+    
+    public bool ShouldGenerate(int currentDay)
+    {
+        // Увеличиваем шанс генерации с каждым днем
+        float adjustedChance = fallbackGenerationChance + (currentDay * 0.05f);
+        adjustedChance = Mathf.Clamp01(adjustedChance);
+        
+        return Random.value < adjustedChance;
     }
     
     public float CalculateMicrobeRank(MicrobeData microbe, GenerativeMicrobeData template)

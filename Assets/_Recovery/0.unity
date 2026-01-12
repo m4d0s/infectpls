@@ -1886,6 +1886,12 @@ MonoBehaviour:
   microbePrefab: {fileID: 366931145}
   possibleMicrobes: []
   spawnInterval: 5
+  microbeSpawnPoint: {fileID: 0}
+  fallbackSpawnPosition: {x: -8, y: 0, z: 0}
+  useGenerationSystem: 0
+  generationTemplate: {fileID: 0}
+  preferGeneratedMicrobes: 1
+  generatedMicrobeProbability: 0.7
 --- !u!4 &1097446705
 Transform:
   m_ObjectHideFlags: 0
@@ -1951,19 +1957,32 @@ MonoBehaviour:
   scoreText: {fileID: 197110127}
   mistakesText: {fileID: 2069397629}
   dayText: {fileID: 1915853330}
+  healthSlider: {fileID: 0}
+  maxHealth: 100
+  timerStartsAtDay: 5
   documentPanel: {fileID: 205043965}
   microbePhoto: {fileID: 539845253}
   microbeNameText: {fileID: 934400929}
   microbeTypeText: {fileID: 1323779287}
+  passportDocumentIconImage: {fileID: 0}
+  vaccineCertificateDocumentIconImage: {fileID: 0}
+  specialPassDocumentIconImage: {fileID: 0}
   documentActionsPanel: {fileID: 205043965}
   askAdditionalDocumentsButton: {fileID: 974896534}
   approveButton: {fileID: 505266526}
   rejectButton: {fileID: 1876042944}
+  checkDNAButton: {fileID: 0}
   responsePanel: {fileID: 1962073306}
   askDocumentsButton: {fileID: 1703352404}
   questionAppearanceButton: {fileID: 2067700794}
   approveImmediatelyButton: {fileID: 505266526}
   rejectImmediatelyButton: {fileID: 1876042944}
+  encyclopediaButton: {fileID: 0}
+  specialDayPanel: {fileID: 0}
+  specialDayText: {fileID: 0}
+  specialDayConfirmButton: {fileID: 0}
+  pauseButton: {fileID: 0}
+  pauseMenuButton: {fileID: 0}
 --- !u!114 &1143548674
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1988,10 +2007,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fc9db095bc8669f219bbdae0480066a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
+  isSpecialDay: 0
+  specialDayRuleText: 
   currentDay: 1
-  score: 0
+  health: 100
   mistakes: 0
   timeLimit: 120
+  mistakeDamage: 25
+  isDayOver: 0
+  isGameOver: 0
+  microbesPerCounterDay: 10
+  microbesRemaining: 0
+  microbesProcessed: 0
+  timeRemaining: 0
+  forceBugtestValues: 0
 --- !u!114 &1143548676
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2008,6 +2037,11 @@ MonoBehaviour:
   dialogueText: {fileID: 2065846562}
   speakerIcon: {fileID: 1837906479}
   speakerName: {fileID: 815063527}
+  defaultBeepSound: {fileID: 0}
+  defaultPitch: 1
+  defaultVolume: 0.5
+  characterDelay: 0.05
+  punctuationDelay: 0.15
   typingSpeed: 0.05
 --- !u!1 &1266579259
 GameObject:

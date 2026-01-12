@@ -7,6 +7,7 @@ public class SaveData
     public string saveName;
     public DateTime saveTime;
     public string screenshotPath;
+    public int slotNumber; // Номер слота сохранения
     
     [Header("Game State")]
     public int currentDay;

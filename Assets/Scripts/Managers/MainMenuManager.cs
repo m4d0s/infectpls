@@ -14,11 +14,12 @@ public class MainMenuManager : MonoBehaviour
     public Button libraryButton;
     public Button exitButton;
     
-    [Header("Menu Panels")]
+    [Header("UI References")]
     public GameObject mainMenuPanel;
     public GameObject saveMenuPanel; // Панели для главной сцены
     public GameObject settingsMenuPanel; // Панели для главной сцены
     public GameObject encyclopediaPanel; // Панель энциклопедии
+    public Button resetProgressButton; // Кнопка сброса прогресса
 
     void Start()
     {
@@ -30,9 +31,40 @@ public class MainMenuManager : MonoBehaviour
             continueButton.SetActive(hasSaves);
         }
         
+        if (newGameButton != null)
+        {
+            newGameButton.interactable = true;
+        }
+        
         if (continueGameButton != null)
         {
             continueGameButton.interactable = hasSaves;
+        }
+        
+        if (loadGameButton != null)
+        {
+            loadGameButton.interactable = true;
+        }
+        
+        if (settingsButton != null)
+        {
+            settingsButton.interactable = true;
+        }
+        
+        if (libraryButton != null)
+        {
+            libraryButton.interactable = true;
+        }
+        
+        if (exitButton != null)
+        {
+            exitButton.interactable = true;
+        }
+        
+        // Настраиваем кнопку сброса прогресса
+        if (resetProgressButton != null)
+        {
+            resetProgressButton.onClick.AddListener(ResetProgress);
         }
         
         // Настраиваем кнопки
@@ -243,33 +275,81 @@ public class MainMenuManager : MonoBehaviour
     {
         Debug.Log("Open library");
         
-        // Показываем/скрываем панель энциклопедии
-        if (encyclopediaPanel != null)
+        // Используем только EncyclopediaManager для управления энциклопедией
+        if (EncyclopediaManager.Instance != null)
         {
-            bool isActive = encyclopediaPanel.activeSelf;
-            encyclopediaPanel.SetActive(!isActive);
+            EncyclopediaManager.Instance.ToggleEncyclopedia();
+            Debug.Log("MainMenuManager: EncyclopediaManager.ToggleEncyclopedia() вызван");
             
-            // Скрываем/показываем главное меню
+            // Скрываем главное меню если энциклопедия открывается
             if (mainMenuPanel != null)
-                mainMenuPanel.SetActive(isActive); // Показываем главное меню когда энциклопедия закрывается
-                
-            Debug.Log($"MainMenuManager: Энциклопедия {(isActive ? "скрыта" : "показана")}");
+            {
+                mainMenuPanel.SetActive(false);
+            }
         }
         else
         {
-            // Если панель не назначена, используем EncyclopediaManager
-            if (EncyclopediaManager.Instance != null)
-            {
-                EncyclopediaManager.Instance.ToggleEncyclopedia();
-                Debug.Log("MainMenuManager: EncyclopediaManager.ToggleEncyclopedia() вызван");
-            }
-            else
-            {
-                Debug.LogWarning("MainMenuManager: EncyclopediaPanel не назначен и EncyclopediaManager не найден!");
-            }
+            Debug.LogWarning("MainMenuManager: EncyclopediaManager не найден!");
         }
     }
 
+    public void ResetProgress()
+    {
+        Debug.Log("MainMenuManager: сброс прогресса");
+        
+        // Вызываем сброс в EncyclopediaManager
+        if (EncyclopediaManager.Instance != null)
+        {
+            EncyclopediaManager.Instance.ResetAllProgress();
+        }
+        
+        // Удаляем все сохранения игр
+        DeleteAllSaves();
+        
+        // Сбрасываем GameManager если есть
+        if (GameManager.Instance != null)
+        {
+            GameManager.ResetGame();
+        }
+        
+        Debug.Log("MainMenuManager: весь прогресс сброшен");
+    }
+    
+    private void DeleteAllSaves()
+    {
+        string savePath = Application.persistentDataPath + "/Saves/";
+        
+        if (System.IO.Directory.Exists(savePath))
+        {
+            try
+            {
+                var saveFiles = System.IO.Directory.GetFiles(savePath, "*.save");
+                foreach (string file in saveFiles)
+                {
+                    System.IO.File.Delete(file);
+                    Debug.Log($"Удален файл сохранения: {file}");
+                }
+                
+                var autoSaveFiles = System.IO.Directory.GetFiles(savePath, "*.autosave");
+                foreach (string file in autoSaveFiles)
+                {
+                    System.IO.File.Delete(file);
+                    Debug.Log($"Удален файл автосохранения: {file}");
+                }
+                
+                Debug.Log($"Все сохранения удалены из: {savePath}");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Ошибка при удалении сохранений: {e.Message}");
+            }
+        }
+        else
+        {
+            Debug.Log($"Папка сохранений не найдена: {savePath}");
+        }
+    }
+    
     public void ExitGame()
     {
         Debug.Log("Exit game");

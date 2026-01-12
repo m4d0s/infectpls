@@ -271,7 +271,10 @@ public class SaveMenuManager : MonoBehaviour
         }
         else
         {
-            Debug.Log($"GridLayoutGroup найден: padding={gridLayout.padding}, spacing={gridLayout.spacing}, constraint={gridLayout.constraint}");
+            Debug.Log("GridLayoutGroup найден, настройки:");
+            Debug.Log($"  Padding: {gridLayout.padding}");
+            Debug.Log($"  Spacing: {gridLayout.spacing}");
+            Debug.Log($"  CellSize: {gridLayout.cellSize}");
         }
         
         // Полностью очищаем контейнер от всех GameObject'ов
@@ -287,16 +290,25 @@ public class SaveMenuManager : MonoBehaviour
         // Получаем все обычные сохранения (БЕЗ автосохранения - оно не показывается)
         List<SaveData> saves = SaveManager.Instance.GetAllSaves();
         
-        // Создаем только указанное количество слотов
-        int slotsToCreate = Mathf.Min(saves.Count, maxSaveSlots);
+        // Создаем пустые слоты для всех доступных позиций
+        int slotsToCreate = maxSaveSlots;
         
-        Debug.Log($"Будет создано слотов: {slotsToCreate} из {saves.Count} доступных");
+        Debug.Log($"Будет создано слотов: {slotsToCreate} (включая пустые)");
         
-        // Создаем UI для каждого слота с правильной нумерацией для пользователя
-        for (int i = 0; i < slotsToCreate; i++)
+        // Сначала создаем слоты с существующими сохранениями
+        for (int i = 0; i < saves.Count && i < maxSaveSlots; i++)
         {
             // displaySlotNumber = i + 1 (для пользователя), actualSlotNumber = i + 2 (фактический слот)
             CreateSaveSlotUI(saves[i], i + 1, i + 2);
+        }
+        
+        // Создаем пустые слоты для оставшихся позиций
+        for (int i = saves.Count; i < maxSaveSlots; i++)
+        {
+            var emptySave = new SaveData();
+            emptySave.saveName = "Пустой слот";
+            emptySave.slotNumber = i + 2; // actualSlotNumber
+            CreateSaveSlotUI(emptySave, i + 1, i + 2);
         }
         
         Debug.Log($"Создано {saveSlotObjects.Count} слотов в контейнере");
@@ -357,8 +369,8 @@ public class SaveMenuManager : MonoBehaviour
             if (saveData.saveName.Contains("Пустой слот"))
             {
                 infoText.text = "Пустой слот";
-                if (saveButton != null) saveButton.interactable = false;
-                if (actionButton != null) actionButton.interactable = false;
+                if (saveButton != null) saveButton.interactable = false; // Загрузка невозможна
+                if (actionButton != null) actionButton.interactable = true; // Сохранение возможно
             }
             else
             {
@@ -417,8 +429,8 @@ public class SaveMenuManager : MonoBehaviour
             }
             else
             {
-                // При отсутствии сохранения - не активна
-                actionButton.interactable = false;
+                if(!isMainMenu){actionButton.interactable = true;}
+                else{actionButton.interactable = false;}
                 var buttonText = actionButton.GetComponentInChildren<TextMeshProUGUI>();
                 if (buttonText != null) buttonText.text = isMainMenu ? "Удалить" : "Сохранить";
             }

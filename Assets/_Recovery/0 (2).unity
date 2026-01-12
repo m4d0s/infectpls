@@ -832,15 +832,18 @@ MonoBehaviour:
   askAdditionalDocumentsButton: {fileID: 1203652870}
   approveButton: {fileID: 827515504}
   rejectButton: {fileID: 570580217}
+  checkDNAButton: {fileID: 1166694439}
   responsePanel: {fileID: 38069917}
   askDocumentsButton: {fileID: 1801068238}
   questionAppearanceButton: {fileID: 1595140780}
   approveImmediatelyButton: {fileID: 827515504}
   rejectImmediatelyButton: {fileID: 570580217}
+  encyclopediaButton: {fileID: 0}
   specialDayPanel: {fileID: 1021771841}
   specialDayText: {fileID: 1021771843}
   specialDayConfirmButton: {fileID: 1941338785}
-  checkDNAButton: {fileID: 1166694439}
+  pauseButton: {fileID: 0}
+  pauseMenuButton: {fileID: 0}
 --- !u!114 &240689662
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -865,6 +868,8 @@ MonoBehaviour:
   microbesPerCounterDay: 10
   microbesRemaining: 0
   microbesProcessed: 0
+  timeRemaining: 0
+  forceBugtestValues: 0
 --- !u!114 &240689663
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -893,6 +898,11 @@ MonoBehaviour:
   dialogueText: {fileID: 1120017095}
   speakerIcon: {fileID: 1805731224}
   speakerName: {fileID: 555628196}
+  defaultBeepSound: {fileID: 0}
+  defaultPitch: 1
+  defaultVolume: 0.5
+  characterDelay: 0.05
+  punctuationDelay: 0.15
   typingSpeed: 0.05
 --- !u!114 &240689665
 MonoBehaviour:
@@ -914,6 +924,10 @@ MonoBehaviour:
   spawnInterval: 5
   microbeSpawnPoint: {fileID: 0}
   fallbackSpawnPosition: {x: -8, y: 0, z: 0}
+  useGenerationSystem: 0
+  generationTemplate: {fileID: 0}
+  preferGeneratedMicrobes: 1
+  generatedMicrobeProbability: 0.7
 --- !u!1 &245275958
 GameObject:
   m_ObjectHideFlags: 0

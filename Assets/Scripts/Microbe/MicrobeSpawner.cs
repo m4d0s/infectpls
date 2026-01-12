@@ -26,7 +26,7 @@ public class MicrobeSpawner : MonoBehaviour
             return;
 
         // Проверяем, не ждем ли мы подтверждения специального дня
-        if (GameManager.Instance != null && GameManager.Instance.IsSpecialDayNeedingConfirmationPublic(GameManager.Instance.currentDay) && !GameManager.Instance.isSpecialDay)
+        if (GameManager.Instance != null && GameManager.IsSpecialDayNeedingConfirmationPublic(GameManager.Instance.currentDay) && !GameManager.Instance.isSpecialDay)
         {
             // Специальный день, ждем подтверждения
             return;
@@ -48,7 +48,7 @@ public class MicrobeSpawner : MonoBehaviour
                 continue;
 
             // Проверяем, не ждем ли мы подтверждения специального дня
-            if (GameManager.Instance != null && GameManager.Instance.IsSpecialDayNeedingConfirmationPublic(GameManager.Instance.currentDay) && !GameManager.Instance.isSpecialDay)
+            if (GameManager.Instance != null && GameManager.IsSpecialDayNeedingConfirmationPublic(GameManager.Instance.currentDay) && !GameManager.Instance.isSpecialDay)
             {
                 // Специальный день, ждем подтверждения
                 continue;

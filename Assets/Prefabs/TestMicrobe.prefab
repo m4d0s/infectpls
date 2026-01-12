@@ -46,6 +46,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MicrobeController
   data: {fileID: 0}
+  spriteRenderer: {fileID: 0}
 --- !u!212 &5430251231815908972
 SpriteRenderer:
   m_ObjectHideFlags: 0

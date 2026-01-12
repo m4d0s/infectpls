@@ -865,6 +865,12 @@ MonoBehaviour:
   microbePrefab: {fileID: 0}
   possibleMicrobes: []
   spawnInterval: 5
+  microbeSpawnPoint: {fileID: 0}
+  fallbackSpawnPosition: {x: -8, y: 0, z: 0}
+  useGenerationSystem: 0
+  generationTemplate: {fileID: 0}
+  preferGeneratedMicrobes: 1
+  generatedMicrobeProbability: 0.7
 --- !u!4 &1097446705
 Transform:
   m_ObjectHideFlags: 0
@@ -944,6 +950,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 80d7a7ea0996e576d93c6c2ef9cc1039, type: 2}
   - {fileID: 11400000, guid: 414067d9943b50e83ba56ae83c72e657, type: 2}
   - {fileID: 11400000, guid: 0383834f50cca3cb7907633c56f8ca88, type: 2}
+  testMicrobePrefab: {fileID: 0}
+  spawner: {fileID: 0}
 --- !u!4 &1266579261
 Transform:
   m_ObjectHideFlags: 0

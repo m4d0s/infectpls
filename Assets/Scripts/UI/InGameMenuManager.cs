@@ -742,7 +742,7 @@ public class InGameMenuManager : MonoBehaviour
             {
                 infoText.text = "Пустой слот";
                 if (saveButton != null) saveButton.interactable = false;
-                if (actionButton != null) actionButton.interactable = false;
+                if (actionButton != null) actionButton.interactable = true;
             }
             else
             {
