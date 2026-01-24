@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections;
+using System.Collections.Generic;
 
 /// <summary>
 /// UI менеджер игровой сцены - управляет интерфейсом во время игры
@@ -13,15 +14,19 @@ public class GameUI : MonoBehaviour
 
     private void Awake()
     {
+        Debug.Log("GameUI Awake called");
+        
         if (Instance == null)
         {
             Instance = this;
             Logger.Log("GameUI инициализирован", "GameUI");
             DontDestroyOnLoad(gameObject);
+            Debug.Log("GameUI Instance set successfully");
         }
         else
         {
             Logger.LogWarning("GameUI: уничтожен дубликат", "GameUI");
+            Debug.Log("GameUI duplicate destroyed");
             Destroy(gameObject);
         }
     }
@@ -37,54 +42,79 @@ public class GameUI : MonoBehaviour
     public Slider healthSlider;
     public int maxHealth = 100;
 
-    [Header("Game Controls")]
-    public Button continueButton;
-    public Button savesButton;
-    public Button settingsButton;
-    public Button exitToMenuButton;
+    [Header("Action Buttons")]
     public Button encyclopediaButton;
+    public Button documentsButton;
+    public Button checkDNAButton;
+    public Button askQuestionButton;
+    public Button pauseButton;  // Основная кнопка паузы
+
+    [Header("DNA Check Display")]
+    public TextMeshProUGUI realDNAText;
 
     [Header("Menu Panels")]
     public GameObject gamePanel;
     public GameObject savesMenuPanel;
     public GameObject settingsMenuPanel;
+    public GameObject encyclopediaPanel;
 
     [Header("Back Buttons")]
     public Button savesBackButton;
     public Button settingsBackButton;
-
-    [Header("Documents Panel")]
-    public GameObject documentsPanel;
+    public Button documentsBackButton;
+    public Button encyclopediaBackButton;
     
     [Header("Document Panels")]
+    public GameObject documentsPanel;
     public GameObject passportPanel;
     public GameObject vaccineCertificatePanel;
     public GameObject specialPassPanel;
     
-    [Header("Document Content")]
+    [Header("Passport Content")]
     public Image passportPhoto;
     public TextMeshProUGUI passportName;
     public TextMeshProUGUI passportID;
     public TextMeshProUGUI passportDNA;
-    public Image vaccineCertificateIcon;
-    public Image specialPassIcon;
-    public Image fakeDocumentIcon;
+    public TextMeshProUGUI passportBirthDate;
+    public TextMeshProUGUI passportLimbCount;
+    public TextMeshProUGUI passportHasMembrane;
+    
 
+
+    
+
+    [Header("Document Photos")]
+    public Image microbeDisplayPhoto;
+    
+    [Header("Vaccine Certificate Content")]
+    public TextMeshProUGUI vaccineCertificateTitle;
+    public TextMeshProUGUI vaccineCertificateText;
+    public TextMeshProUGUI vaccineCertificateBirthDate;
+    public TextMeshProUGUI vaccineCertificateSignature;
+    
+    [Header("Special Pass Content")]
+    public TextMeshProUGUI specialPassTitle;
+    public TextMeshProUGUI specialPassText;
+    public TextMeshProUGUI specialPassSignature;
+    
     [Header("Document Buttons")]
     public Button passportButton;
     public Button vaccineCertificateButton;
     public Button specialPassButton;
-    public Button askMicrobeButton;
 
     [Header("Dialogue Panel")]
-    public GameObject dialoguePanel;
-    public TextMeshProUGUI dialogueText;
-    public Button dialogueContinueButton;
+    // Удалено - используется только в GameLogic для избежания дублирования
 
     [Header("Player Response")]
     public GameObject playerResponsePanel;
     public Button approveButton;
     public Button rejectButton;
+    
+    // Текущий микроб для UI
+    private MicrobeController currentMicrobe;
+    
+    // Публичное свойство для проверки паузы
+    public bool IsPaused => isPaused;
 
     [Header("Pause Menu")]
     public GameObject pauseMenuPanel;
@@ -93,15 +123,10 @@ public class GameUI : MonoBehaviour
     public Button pauseSettingsButton;
     public Button pauseExitButton;
 
-    [Header("Display Warning")]
-    public GameObject specialDayWarningPanel;
-    public TextMeshProUGUI specialDayText;
-    public Button specialDayConfirmButton;
-
-    // [Header("Game Over Panel")]
-    // public GameObject gameOverPanel;
-    // public TextMeshProUGUI gameOverText;
-    // public Button gameOverMenuButton;
+    [Header("Display Warning/Game Over Panel")]
+    public GameObject displayWarningPanel;
+    public TextMeshProUGUI displayWarningText;
+    public Button displayWarningConfirmButton;
 
     // Внутренние переменные
     private bool isPaused = false;
@@ -118,6 +143,80 @@ public class GameUI : MonoBehaviour
         InitializeUI();
         HideAllPanels();
         UpdateGameInfo();
+        
+        // Скрываем дисплей при старте
+        if (microbeDisplayPhoto != null)
+        {
+            microbeDisplayPhoto.gameObject.SetActive(false);
+        }
+    }
+    
+    /// <summary>
+    /// Установка текущего микроба
+    /// </summary>
+    public void SetCurrentMicrobe(MicrobeController microbe)
+    {
+        currentMicrobe = microbe;
+        
+        if (microbe != null && microbeDisplayPhoto != null)
+        {
+            Sprite photo = microbe.data.generatedPhoto ?? microbe.data.normalPhoto;
+            if (photo != null)
+            {
+                microbeDisplayPhoto.sprite = photo;
+                microbeDisplayPhoto.gameObject.SetActive(true);
+            }
+        }
+        
+        // Сбрасываем документы
+        HideAllDocuments();
+        
+        // Проверяем состояние кнопок документов
+        Debug.Log($"Состояние кнопок документов:");
+        Debug.Log($"  passportButton: {(passportButton != null ? "назначена" : "NULL")}, active: {passportButton?.gameObject.activeInHierarchy}");
+        Debug.Log($"  vaccineCertificateButton: {(vaccineCertificateButton != null ? "назначена" : "NULL")}, active: {vaccineCertificateButton?.gameObject.activeInHierarchy}");
+        Debug.Log($"  specialPassButton: {(specialPassButton != null ? "назначена" : "NULL")}, active: {specialPassButton?.gameObject.activeInHierarchy}");
+        
+        // Активируем кнопки документов если они неактивны
+        if (passportButton != null && !passportButton.gameObject.activeInHierarchy)
+        {
+            passportButton.gameObject.SetActive(true);
+            Debug.Log("Активирована кнопка паспорта");
+        }
+        if (vaccineCertificateButton != null && !vaccineCertificateButton.gameObject.activeInHierarchy)
+        {
+            vaccineCertificateButton.gameObject.SetActive(true);
+            Debug.Log("Активирована кнопка вакцины");
+        }
+        if (specialPassButton != null && !specialPassButton.gameObject.activeInHierarchy)
+        {
+            specialPassButton.gameObject.SetActive(true);
+            Debug.Log("Активирована кнопка пропуска");
+        }
+        
+        // Запускаем диалог
+        if (microbe != null && GameLogic.Instance != null)
+        {
+            microbe.StartDialogue();
+        }
+    }
+    
+    /// <summary>
+    /// Получение текущего микроба
+    /// </summary>
+    public MicrobeController GetCurrentMicrobe()
+    {
+        return currentMicrobe;
+    }
+
+    private void Update()
+    {
+        // Проверка нажатия ESC для паузы
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            Debug.Log("ESC key pressed - calling TogglePause");
+            TogglePause();
+        }
     }
 
     /// <summary>
@@ -125,21 +224,61 @@ public class GameUI : MonoBehaviour
     /// </summary>
     private void InitializeUI()
     {
-        // Настройка кнопок управления игрой
-        if (continueButton != null) continueButton.onClick.AddListener(TogglePause);
-        if (savesButton != null) savesButton.onClick.AddListener(OnSavesClicked);
-        if (settingsButton != null) settingsButton.onClick.AddListener(OnSettingsClicked);
-        if (exitToMenuButton != null) exitToMenuButton.onClick.AddListener(ExitToMenu);
-        if (encyclopediaButton != null) encyclopediaButton.onClick.AddListener(ToggleEncyclopedia);
+        Debug.Log("InitializeUI called");
+        
+        // Настройка кнопок меню (из pause menu)
+        if (pauseContinueButton != null) 
+        {
+            pauseContinueButton.onClick.AddListener(TogglePause);
+            Debug.Log("pauseContinueButton assigned");
+        }
+        else
+        {
+            Debug.LogError("pauseContinueButton is NULL!");
+        }
+        
+        if (pauseSavesButton != null) 
+        {
+            pauseSavesButton.onClick.AddListener(OnSavesClicked);
+            Debug.Log("pauseSavesButton assigned");
+        }
+        else
+        {
+            Debug.LogError("pauseSavesButton is NULL!");
+        }
+        
+        if (pauseSettingsButton != null) 
+        {
+            pauseSettingsButton.onClick.AddListener(OnSettingsClicked);
+            Debug.Log("pauseSettingsButton assigned");
+        }
+        else
+        {
+            Debug.LogError("pauseSettingsButton is NULL!");
+        }
+        
+        if (pauseExitButton != null) 
+        {
+            pauseExitButton.onClick.AddListener(() => {
+                Debug.Log("pauseExitButton нажата!");
+                ExitToMenu();
+            });
+            Debug.Log("pauseExitButton assigned");
+        }
+        else
+        {
+            Debug.LogError("pauseExitButton is NULL!");
+        }
 
-        // Настройка кнопок паузы
-        if (pauseContinueButton != null) pauseContinueButton.onClick.AddListener(TogglePause);
-        if (pauseSavesButton != null) pauseSavesButton.onClick.AddListener(OnSavesClicked);
-        if (pauseSettingsButton != null) pauseSettingsButton.onClick.AddListener(OnSettingsClicked);
-        if (pauseExitButton != null) pauseExitButton.onClick.AddListener(ExitToMenu);
+        // Настройка кнопок действий
+        if (encyclopediaButton != null) encyclopediaButton.onClick.AddListener(OnEncyclopediaButtonClicked);
+        if (documentsButton != null) documentsButton.onClick.AddListener(OnDocumentsButtonClicked);
+        if (checkDNAButton != null) checkDNAButton.onClick.AddListener(OnCheckDNAButtonClicked);
+        if (askQuestionButton != null) askQuestionButton.onClick.AddListener(OnAskQuestionButtonClicked);
+        if (pauseButton != null) pauseButton.onClick.AddListener(TogglePause);
 
-        // Настройка кнопок диалога
-        if (dialogueContinueButton != null) dialogueContinueButton.onClick.AddListener(OnDialogueContinue);
+        // Настройка кнопок игрока
+
         if (approveButton != null) approveButton.onClick.AddListener(OnApproveClicked);
         if (rejectButton != null) rejectButton.onClick.AddListener(OnRejectClicked);
 
@@ -147,13 +286,15 @@ public class GameUI : MonoBehaviour
         if (passportButton != null) passportButton.onClick.AddListener(OnPassportButtonClicked);
         if (vaccineCertificateButton != null) vaccineCertificateButton.onClick.AddListener(OnVaccineCertificateButtonClicked);
         if (specialPassButton != null) specialPassButton.onClick.AddListener(OnSpecialPassButtonClicked);
-        if (askMicrobeButton != null) askMicrobeButton.onClick.AddListener(OnAskMicrobeButtonClicked);
 
-        // Настройка кнопок специального дня
-        if (specialDayConfirmButton != null) specialDayConfirmButton.onClick.AddListener(OnSpecialDayConfirmed);
+        // Настройка кнопок предупреждения/GameOver
+        if (displayWarningConfirmButton != null) displayWarningConfirmButton.onClick.AddListener(OnDisplayWarningConfirmed);
 
-        // Настройка кнопок Game Over
-        if (gameOverMenuButton != null) gameOverMenuButton.onClick.AddListener(ExitToMenu);
+        // Настройка кнопок возврата
+        if (savesBackButton != null) savesBackButton.onClick.AddListener(() => OnBackButtonClicked(gamePanel, savesMenuPanel));
+        if (settingsBackButton != null) settingsBackButton.onClick.AddListener(() => OnBackButtonClicked(gamePanel, settingsMenuPanel));
+        if (documentsBackButton != null) documentsBackButton.onClick.AddListener(() => OnBackButtonClicked(gamePanel, documentsPanel));
+        if (encyclopediaBackButton != null) encyclopediaBackButton.onClick.AddListener(() => OnBackButtonClicked(gamePanel, encyclopediaPanel));
 
         // Настройка health slider
         if (healthSlider != null)
@@ -172,11 +313,14 @@ public class GameUI : MonoBehaviour
     private void HideAllPanels()
     {
         if (documentsPanel != null) documentsPanel.SetActive(false);
-        if (dialoguePanel != null) dialoguePanel.SetActive(false);
         if (playerResponsePanel != null) playerResponsePanel.SetActive(false);
         if (pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
-        if (specialDayWarningPanel != null) specialDayWarningPanel.SetActive(false);
-        // if (gameOverPanel != null) gameOverPanel.SetActive(false);
+        if (displayWarningPanel != null) displayWarningPanel.SetActive(false);
+        if (savesMenuPanel != null) savesMenuPanel.SetActive(false);
+        if (settingsMenuPanel != null) settingsMenuPanel.SetActive(false);
+        if (encyclopediaPanel != null) encyclopediaPanel.SetActive(false);
+        
+        // Дисплей НЕ скрываем - он всегда активен
     }
     #endregion
 
@@ -210,7 +354,10 @@ public class GameUI : MonoBehaviour
     public void UpdateDay(int day)
     {
         if (dayText != null)
-            dayText.text = $"День {day}";
+        {
+            string dateString = CoreManager.Instance?.GetCurrentDateStringLong() ?? "";
+            dayText.text = $"День {day}\n({dateString})";
+        }
     }
 
     /// <summary>
@@ -219,7 +366,7 @@ public class GameUI : MonoBehaviour
     public void UpdateScore(int health)
     {
         if (healthText != null)
-            healthText.text = $"Здоровье: {health}";
+            healthText.text = $"{health}";
         
         if (healthSlider != null)
             healthSlider.value = health;
@@ -250,10 +397,10 @@ public class GameUI : MonoBehaviour
     {
         if (microbeCounterText != null)
         {
-            if (CoreManager.Instance != null && CoreManager.Instance.IsTimerDayPublic(CoreManager.Instance.currentDay))
-                microbeCounterText.text = $"Обработано: {count}";
-            else
-                microbeCounterText.text = $"Осталось: {count}";
+            string text = CoreManager.Instance?.IsTimerDayPublic(CoreManager.Instance.currentDay) == true 
+                ? $"Обработано: {count}" 
+                : $"Микробы: {count}";
+            microbeCounterText.text = text;
         }
     }
     #endregion
@@ -268,77 +415,97 @@ public class GameUI : MonoBehaviour
 
         documentsPanel.SetActive(true);
 
-        // Показ паспорта
-        if (passportPhoto != null && microbeData.passportPhoto != null)
+        // Фото в паспорте с вероятностью ошибки
+        if (passportPhoto != null)
         {
-            passportPhoto.sprite = microbeData.passportPhoto;
-            passportPhoto.gameObject.SetActive(true);
+            Sprite photo = UnityEngine.Random.value < microbeData.wrongPhotoChance && microbeData.wrongPhotos.Count > 0
+                ? microbeData.wrongPhotos[UnityEngine.Random.Range(0, microbeData.wrongPhotos.Count)]
+                : microbeData.generatedPhoto ?? microbeData.normalPhoto;
+                
+            if (photo != null)
+            {
+                passportPhoto.sprite = photo;
+                passportPhoto.gameObject.SetActive(true);
+            }
         }
 
-        if (passportName != null)
-            passportName.text = microbeData.passportName ?? "Нет данных";
+        // Установка полей паспорта
+        if (passportName != null) passportName.text = microbeData.passportName ?? "Нет данных";
+        if (passportID != null) passportID.text = microbeData.passportID ?? "Нет данных";
+        if (passportDNA != null) passportDNA.text = microbeData.passportDNA ?? "Нет данных";
+        if (passportBirthDate != null) passportBirthDate.text = microbeData.passportBirthDate ?? "Нет данных";
+        if (passportLimbCount != null) passportLimbCount.text = $"количество лимб: {microbeData.passportLimbCount}";
+        if (passportHasMembrane != null) passportHasMembrane.text = $"наличие мембраны: {(microbeData.passportHasMembrane ? "присутствует" : "отсутствует")}";
+        
+        // Фото в паспорте с вероятностью ошибки
+        if (passportPhoto != null)
+        {
+            Sprite photo = UnityEngine.Random.value < microbeData.wrongPhotoChance && microbeData.wrongPhotos.Count > 0
+                ? microbeData.wrongPhotos[UnityEngine.Random.Range(0, microbeData.wrongPhotos.Count)]
+                : microbeData.generatedPhoto ?? microbeData.normalPhoto;
+                
+            if (photo != null)
+            {
+                passportPhoto.sprite = photo;
+                passportPhoto.gameObject.SetActive(true);
+            }
+        }
 
-        if (passportID != null)
-            passportID.text = microbeData.passportID ?? "Нет данных";
+        Logger.LogUIAction("Показаны документы", microbeData.realName ?? "Unknown");
+        
+        // Уведомляем GameLogic о просмотре паспорта
+        if (GameLogic.Instance != null)
+        {
+            GameLogic.Instance.OnPassportViewed();
+        }
 
-        if (passportDNA != null)
-            passportDNA.text = microbeData.passportDNA ?? "Нет данных";
-
-        // Показ иконок документов
-        if (vaccineCertificateIcon != null)
-            vaccineCertificateIcon.gameObject.SetActive(microbeData.hasVaccineCertificate);
-
-        if (specialPassIcon != null)
-            specialPassIcon.gameObject.SetActive(microbeData.hasSpecialPass);
-
-        if (fakeDocumentIcon != null)
-            fakeDocumentIcon.gameObject.SetActive(microbeData.hasExtraFakeDocument);
-
-        Logger.LogUIAction("Показаны документы", microbeData.microbeName);
+        // Кнопки документов всегда видны для запроса
     }
 
     /// <summary>
-    /// Скрытие документов
+    /// Показ справки о вакцинации
     /// </summary>
-    public void HideDocuments()
+    public void ShowVaccineCertificate(MicrobeData microbeData)
     {
-        if (documentsPanel != null)
-            documentsPanel.SetActive(false);
+        if (vaccineCertificatePanel == null) return;
+        
+        vaccineCertificatePanel.SetActive(true);
+        
+        if (vaccineCertificateTitle != null)
+            vaccineCertificateTitle.text = microbeData.vaccineCertificateTitle ?? "Справка о вакцинации";
+            
+        if (vaccineCertificateText != null)
+            vaccineCertificateText.text = microbeData.vaccineCertificateText ?? "Нет данных";
+            
+        if (vaccineCertificateBirthDate != null)
+            vaccineCertificateBirthDate.text = microbeData.vaccineCertificateBirthDate ?? "Нет данных";
+            
+        if (vaccineCertificateSignature != null)
+            vaccineCertificateSignature.text = microbeData.vaccineCertificateSignature ?? "Нет данных";
+    }
+    
+    /// <summary>
+    /// Показ специального документа
+    /// </summary>
+    public void ShowSpecialPass(MicrobeData microbeData)
+    {
+        if (specialPassPanel == null) return;
+        
+        specialPassPanel.SetActive(true);
+        
+        if (specialPassTitle != null)
+            specialPassTitle.text = microbeData.specialPassTitle ?? "Специальный документ безопасности";
+            
+        if (specialPassText != null)
+            specialPassText.text = microbeData.specialPassText ?? "Нет данных";
+            
+        if (specialPassSignature != null)
+            specialPassSignature.text = microbeData.specialPassSignature ?? "Нет данных";
     }
     #endregion
 
     #region Dialogue System
-    /// <summary>
-    /// Показ диалога
-    /// </summary>
-    public void ShowDialogue(string text)
-    {
-        if (dialoguePanel != null && dialogueText != null)
-        {
-            dialoguePanel.SetActive(true);
-            dialogueText.text = text;
-        }
-    }
-
-    /// <summary>
-    /// Скрытие диалога
-    /// </summary>
-    public void HideDialogue()
-    {
-        if (dialoguePanel != null)
-            dialoguePanel.SetActive(false);
-    }
-
-    /// <summary>
-    /// Обработка продолжения диалога
-    /// </summary>
-    private void OnDialogueContinue()
-    {
-        if (GameLogic.Instance != null)
-        {
-            GameLogic.Instance.DisplayNextSentence();
-        }
-    }
+    // Удалено - используется только в GameLogic для избежания дублирования
     #endregion
 
     #region Player Response
@@ -412,8 +579,17 @@ public class GameUI : MonoBehaviour
         isPaused = !isPaused;
         Time.timeScale = isPaused ? 0f : 1f;
 
+        Debug.Log($"TogglePause called: isPaused={isPaused}, Time.timeScale={Time.timeScale}");
+        
         if (pauseMenuPanel != null)
+        {
             pauseMenuPanel.SetActive(isPaused);
+            Debug.Log($"pauseMenuPanel.SetActive({isPaused}) - panel was {(isPaused ? "shown" : "hidden")}");
+        }
+        else
+        {
+            Debug.LogError("pauseMenuPanel is NULL! Панель паузы не назначена в инспекторе.");
+        }
 
         Logger.LogUIAction(isPaused ? "Пауза" : "Продолжение");
     }
@@ -423,9 +599,19 @@ public class GameUI : MonoBehaviour
     /// </summary>
     private void OnSavesClicked()
     {
+        Debug.Log("OnSavesClicked вызван");
+        Time.timeScale = 0f; // Freeze game
+        
         if (SaveManager.Instance != null)
         {
+            Debug.Log("SaveManager.Instance найден");
             SaveManager.Instance.ShowSaveMenu(gamePanel, savesMenuPanel, savesBackButton);
+            Debug.Log("ShowSaveMenu вызван");
+        }
+        else
+        {
+            Debug.LogError("SaveManager.Instance не найден! Добавьте SaveManager на сцену.");
+            Logger.LogError("SaveManager не найден", "GameUI");
         }
     }
 
@@ -434,10 +620,25 @@ public class GameUI : MonoBehaviour
     /// </summary>
     private void OnSettingsClicked()
     {
+        Time.timeScale = 0f; // Freeze game
         if (SettingsManager.Instance != null)
         {
             SettingsManager.Instance.ShowSettingsMenu(gamePanel, settingsMenuPanel, settingsBackButton);
         }
+    }
+    
+    /// <summary>
+    /// Обработка клика на кнопку возврата
+    /// </summary>
+    private void OnBackButtonClicked(GameObject showPanel, GameObject hidePanel)
+    {
+        if (hidePanel != null)
+            hidePanel.SetActive(false);
+        if (showPanel != null)
+            showPanel.SetActive(true);
+        
+        Time.timeScale = 1f; // Unfreeze game
+        Logger.LogUIAction($"Возврат к панели {showPanel.name}");
     }
 
     /// <summary>
@@ -445,9 +646,132 @@ public class GameUI : MonoBehaviour
     /// </summary>
     private void ExitToMenu()
     {
+        Debug.Log("ExitToMenu вызван");
+        
+        // Восстанавливаем время
         Time.timeScale = 1f;
-        UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+        Debug.Log("Time.timeScale восстановлен до 1f");
+        
+        // Проверяем доступные сцены
+        int sceneCount = UnityEngine.SceneManagement.SceneManager.sceneCountInBuildSettings;
+        Debug.Log($"Доступно сцен в билде: {sceneCount}");
+        
+        for (int i = 0; i < sceneCount; i++)
+        {
+            string scenePath = UnityEngine.SceneManagement.SceneUtility.GetScenePathByBuildIndex(i);
+            string sceneName = System.IO.Path.GetFileNameWithoutExtension(scenePath);
+            Debug.Log($"Сцена {i}: {sceneName} (путь: {scenePath})");
+        }
+        
+        // Проверяем существует ли сцена MainMenu
+        bool sceneExists = false;
+        for (int i = 0; i < sceneCount; i++)
+        {
+            string scenePath = UnityEngine.SceneManagement.SceneUtility.GetScenePathByBuildIndex(i);
+            string sceneName = System.IO.Path.GetFileNameWithoutExtension(scenePath);
+            if (sceneName == "MainMenu")
+            {
+                sceneExists = true;
+                Debug.Log("Сцена MainMenu найдена в билде");
+                break;
+            }
+        }
+        
+        if (!sceneExists)
+        {
+            Debug.LogError("Сцена MainMenu не найдена в билде! Добавьте её в Build Settings.");
+            Logger.LogError("Сцена MainMenu не найдена в билде", "GameUI");
+            return;
+        }
+        
+        // Загружаем главное меню
+        Debug.Log("Загружаем сцену MainMenu...");
         Logger.LogUIAction("Выход в главное меню");
+        
+        try
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+            Debug.Log("SceneManager.LoadScene вызван успешно");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"Ошибка при загрузке сцены MainMenu: {e.Message}");
+            Logger.LogError($"Ошибка загрузки сцены: {e.Message}", "GameUI");
+        }
+    }
+
+    /// <summary>
+    /// Обработка клика на кнопку энциклопедии
+    /// </summary>
+    private void OnEncyclopediaButtonClicked()
+    {
+        ToggleEncyclopedia();
+        Logger.LogUIAction("Энциклопедия открыта");
+    }
+
+    /// <summary>
+    /// Обработка клика на кнопку проверки ДНК
+    /// </summary>
+    private void OnCheckDNAButtonClicked()
+    {
+        if (currentMicrobe != null)
+        {
+            MicrobeData microbeData = currentMicrobe.data;
+            ShowRealDNA(microbeData);
+            Logger.LogUIAction("Проверка ДНК выполнена");
+        }
+        else
+        {
+            Logger.LogWarning("Нет текущего микроба для проверки ДНК", "GameUI");
+        }
+    }
+
+    /// <summary>
+    /// Показать реальную ДНК в текстблоке
+    /// </summary>
+    public void ShowRealDNA(MicrobeData microbeData)
+    {
+        if (realDNAText != null)
+        {
+            string realDNA = microbeData.realDNA ?? "Неизвестно";
+            string passportDNA = microbeData.passportDNA ?? "Неизвестно";
+            
+            realDNAText.text = $"Реальная ДНК: {realDNA}";
+        }
+    }
+
+    /// <summary>
+    /// Обработка клика на кнопку вопроса микробу
+    /// </summary>
+    private void OnAskQuestionButtonClicked()
+    {
+        if (GameLogic.Instance != null)
+        {
+            GameLogic.Instance.AskMicrobeQuestion();
+            Logger.LogUIAction("Задан вопрос микробу");
+        }
+        else
+        {
+            Logger.LogWarning("GameLogic.Instance не найден", "GameUI");
+        }
+    }
+
+    /// <summary>
+    /// Обработка клика на кнопку документов
+    /// </summary>
+    private void OnDocumentsButtonClicked()
+    {
+        // Показываем документы текущего микроба если он есть
+        if (currentMicrobe != null)
+        {
+            MicrobeData microbeData = currentMicrobe.data;
+            ShowDocuments(microbeData);
+            Logger.LogUIAction("Документы открыты");
+        }
+        else
+        {
+            Logger.LogWarning("Нет текущего микроба для показа документов", "GameUI");
+        }
     }
 
     /// <summary>
@@ -468,44 +792,49 @@ public class GameUI : MonoBehaviour
     /// </summary>
     public void ShowSpecialDayWarning(string warningText)
     {
-        if (specialDayWarningPanel != null && specialDayText != null)
+        if (displayWarningPanel != null && displayWarningText != null)
         {
-            specialDayText.text = warningText;
-            specialDayWarningPanel.SetActive(true);
+            displayWarningText.text = warningText;
+            displayWarningPanel.SetActive(true);
+        }
+    }
+    
+    /// <summary>
+    /// Показ Game Over
+    /// </summary>
+    public void ShowGameOver()
+    {
+        if (displayWarningPanel != null && displayWarningText != null)
+        {
+            displayWarningText.text = $"Игра окончена! Прожито дней: {CoreManager.Instance?.currentDay ?? 0}";
+            displayWarningPanel.SetActive(true);
         }
     }
 
     /// <summary>
     /// Обработка подтверждения специального дня
     /// </summary>
-    private void OnSpecialDayConfirmed()
+    private void OnDisplayWarningConfirmed()
     {
         if (CoreManager.Instance != null)
         {
-            CoreManager.Instance.ConfirmSpecialDay();
+            if (CoreManager.Instance.isGameOver)
+            {
+                // Если игра окончена, выходим в меню
+                ExitToMenu();
+            }
+            else
+            {
+                CoreManager.Instance.ConfirmSpecialDay();
+            }
         }
 
-        if (specialDayWarningPanel != null)
-            specialDayWarningPanel.SetActive(false);
+        if (displayWarningPanel != null)
+            displayWarningPanel.SetActive(false);
     }
     #endregion
 
     #region Game Over
-    /// <summary>
-    /// Показ Game Over
-    /// </summary>
-    public void ShowGameOver()
-    {
-        if (gameOverPanel != null)
-        {
-            gameOverPanel.SetActive(true);
-            
-            if (gameOverText != null && CoreManager.Instance != null)
-            {
-                gameOverText.text = $"Игра окончена! Прожито дней: {CoreManager.Instance.currentDay}";
-            }
-        }
-    }
     #endregion
 
     #region Document Management
@@ -514,13 +843,84 @@ public class GameUI : MonoBehaviour
     /// </summary>
     private void OnPassportButtonClicked()
     {
-        passportVisible = !passportVisible;
-        if (passportPanel != null) passportPanel.SetActive(passportVisible);
+        // Паспорт всегда есть, просто показываем его
+        ShowPassportWithDialogue();
+    }
+    
+    /// <summary>
+    /// Показ паспорта с диалогом
+    /// </summary>
+    private void ShowPassportWithDialogue()
+    {
+        if (currentMicrobe == null) return;
         
-        // Игнорируем диалоги микроба при показе документов
-        if (GameLogic.Instance != null)
+        // Проигрываем диалог перед показом документа
+        if (GameLogic.Instance != null && currentMicrobe.data.passportDialogues != null && currentMicrobe.data.passportDialogues.Count > 0)
         {
-            GameLogic.Instance.HideDialogue();
+            GameLogic.Instance.StartDialogue(currentMicrobe.data, currentMicrobe.data.passportDialogues, () => {
+                // После завершения диалога показываем паспорт
+                ShowPassport(currentMicrobe.data);
+            });
+        }
+        else
+        {
+            // Если диалогов нет, просто показываем паспорт
+            ShowPassport(currentMicrobe.data);
+        }
+    }
+    
+    /// <summary>
+    /// Показ паспорта
+    /// </summary>
+    private void ShowPassport(MicrobeData microbeData)
+    {
+        passportVisible = !passportVisible;
+        if (passportPanel != null) 
+        {
+            passportPanel.SetActive(passportVisible);
+            if (passportVisible)
+            {
+                // Загрузка данных паспорта
+                if (passportName != null)
+                    passportName.text = microbeData.passportName ?? "Нет данных";
+
+                if (passportID != null)
+                    passportID.text = microbeData.passportID ?? "Нет данных";
+
+                if (passportDNA != null)
+                    passportDNA.text = microbeData.passportDNA ?? "Нет данных";
+                    
+                if (passportBirthDate != null)
+                    passportBirthDate.text = microbeData.passportBirthDate ?? "Нет данных";
+                    
+                if (passportLimbCount != null)
+                    passportLimbCount.text = $"количество лимб: {microbeData.passportLimbCount}";
+                    
+                if (passportHasMembrane != null)
+                    passportHasMembrane.text = $"наличие мембраны: {(microbeData.passportHasMembrane ? "присутствует" : "отсутствует")}";
+                
+                // Установка фото в паспорте с вероятностью получить неверное изображение
+                if (passportPhoto != null)
+                {
+                    Sprite photoToShow;
+                    // Если есть ошибочные фото и срабатывает шанс - используем ошибочное
+                    if (UnityEngine.Random.value < microbeData.wrongPhotoChance && microbeData.wrongPhotos.Count > 0)
+                    {
+                        photoToShow = microbeData.wrongPhotos[UnityEngine.Random.Range(0, microbeData.wrongPhotos.Count)];
+                    }
+                    else
+                    {
+                        // Используем обычное фото (generatedPhoto или normalPhoto)
+                        photoToShow = microbeData.generatedPhoto ?? microbeData.normalPhoto;
+                    }
+                    
+                    if (photoToShow != null)
+                    {
+                        passportPhoto.sprite = photoToShow;
+                        passportPhoto.gameObject.SetActive(true);
+                    }
+                }
+            }
         }
         
         Logger.LogUIAction($"Паспорт {(passportVisible ? "показан" : "скрыт")}");
@@ -531,16 +931,96 @@ public class GameUI : MonoBehaviour
     /// </summary>
     private void OnVaccineCertificateButtonClicked()
     {
-        vaccineCertificateVisible = !vaccineCertificateVisible;
-        if (vaccineCertificatePanel != null) vaccineCertificatePanel.SetActive(vaccineCertificateVisible);
+        if (currentMicrobe == null) return;
         
-        // Игнорируем диалоги микроба при показе документов
-        if (GameLogic.Instance != null)
+        if (currentMicrobe.data.hasVaccineCertificate)
         {
-            GameLogic.Instance.HideDialogue();
+            ShowVaccineCertificate(currentMicrobe.data);
+        }
+        else
+        {
+            // Показываем диалог отсутствия справки
+            if (currentMicrobe.data.missingVaccineDialogues != null && currentMicrobe.data.missingVaccineDialogues.Count > 0)
+            {
+                DialogueLine randomDialogue = currentMicrobe.data.missingVaccineDialogues[UnityEngine.Random.Range(0, currentMicrobe.data.missingVaccineDialogues.Count)];
+                List<DialogueLine> dialogueList = new List<DialogueLine> { randomDialogue };
+                GameLogic.Instance.StartDialogue(currentMicrobe.data, dialogueList);
+            }
+            else
+            {
+                // Базовый диалог если отсутствуют специфичные
+                DialogueLine dialogue = new DialogueLine 
+                { 
+                    text = "У меня нет справки о вакцинации.", 
+                    mood = DialogueMood.Neutral 
+                };
+                List<DialogueLine> dialogueList = new List<DialogueLine> { dialogue };
+                GameLogic.Instance.StartDialogue(currentMicrobe.data, dialogueList);
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Показ вакцинного сертификата с диалогом
+    /// </summary>
+    private void ShowVaccineCertificateWithDialogue()
+    {
+        if (currentMicrobe == null) return;
+        
+        // Выбираем нужные диалоги
+        List<DialogueLine> dialogues = currentMicrobe.data.hasFakeVaccineCertificate 
+            ? currentMicrobe.data.vaccineDialogues 
+            : currentMicrobe.data.vaccineDialogues;
+        
+        // Проигрываем диалог перед показом документа
+        if (GameLogic.Instance != null && dialogues != null && dialogues.Count > 0)
+        {
+            GameLogic.Instance.StartDialogue(currentMicrobe.data, dialogues, () => {
+                // После завершения диалога показываем сертификат
+                ToggleVaccineCertificate(currentMicrobe.data);
+            });
+        }
+        else
+        {
+            // Если диалогов нет, просто показываем сертификат
+            ToggleVaccineCertificate(currentMicrobe.data);
+        }
+    }
+    
+    /// <summary>
+    /// Переключение видимости вакцинного сертификата
+    /// </summary>
+    private void ToggleVaccineCertificate(MicrobeData microbeData)
+    {
+        vaccineCertificateVisible = !vaccineCertificateVisible;
+        if (vaccineCertificatePanel != null) 
+        {
+            vaccineCertificatePanel.SetActive(vaccineCertificateVisible);
+            if (vaccineCertificateVisible)
+            {
+                LoadVaccineCertificateData(microbeData);
+            }
         }
         
-        Logger.LogUIAction($"Вакцинный сертификат {(vaccineCertificateVisible ? "показан" : "скрыт")}");
+        Logger.LogUIAction($"Сертификат вакцинации {(vaccineCertificateVisible ? "показан" : "скрыт")}");
+    }
+    
+    /// <summary>
+    /// Загрузка данных вакцинного сертификата
+    /// </summary>
+    private void LoadVaccineCertificateData(MicrobeData microbeData)
+    {
+        if (vaccineCertificateTitle != null)
+            vaccineCertificateTitle.text = microbeData.vaccineCertificateTitle ?? "Справка о вакцинации";
+            
+        if (vaccineCertificateText != null)
+            vaccineCertificateText.text = microbeData.vaccineCertificateText ?? "Нет данных";
+            
+        if (vaccineCertificateBirthDate != null)
+            vaccineCertificateBirthDate.text = microbeData.vaccineCertificateBirthDate ?? "Нет данных";
+            
+        if (vaccineCertificateSignature != null)
+            vaccineCertificateSignature.text = microbeData.vaccineCertificateSignature ?? "Нет данных";
     }
 
     /// <summary>
@@ -548,31 +1028,147 @@ public class GameUI : MonoBehaviour
     /// </summary>
     private void OnSpecialPassButtonClicked()
     {
-        specialPassVisible = !specialPassVisible;
-        if (specialPassPanel != null) specialPassPanel.SetActive(specialPassVisible);
+        if (currentMicrobe == null) return;
         
-        // Игнорируем диалоги микроба при показе документов
-        if (GameLogic.Instance != null)
+        if (currentMicrobe.data.hasSpecialPass)
         {
-            GameLogic.Instance.HideDialogue();
+            ShowSpecialPass(currentMicrobe.data);
+        }
+        else
+        {
+            // Показываем диалог отсутствия пропуска
+            if (currentMicrobe.data.missingSpecialPassDialogues != null && currentMicrobe.data.missingSpecialPassDialogues.Count > 0)
+            {
+                DialogueLine randomDialogue = currentMicrobe.data.missingSpecialPassDialogues[UnityEngine.Random.Range(0, currentMicrobe.data.missingSpecialPassDialogues.Count)];
+                List<DialogueLine> dialogueList = new List<DialogueLine> { randomDialogue };
+                GameLogic.Instance.StartDialogue(currentMicrobe.data, dialogueList);
+            }
+            else
+            {
+                // Базовый диалог если отсутствуют специфичные
+                DialogueLine dialogue = new DialogueLine 
+                { 
+                    text = "У меня нет специального пропуска.", 
+                    mood = DialogueMood.Neutral 
+                };
+                List<DialogueLine> dialogueList = new List<DialogueLine> { dialogue };
+                GameLogic.Instance.StartDialogue(currentMicrobe.data, dialogueList);
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Показ спецпропуска с диалогом
+    /// </summary>
+    private void ShowSpecialPassWithDialogue()
+    {
+        if (currentMicrobe == null) return;
+        
+        // Выбираем нужные диалоги
+        List<DialogueLine> dialogues = currentMicrobe.data.hasFakeSpecialPass 
+            ? currentMicrobe.data.specialPassDialogues 
+            : currentMicrobe.data.specialPassDialogues;
+        
+        // Проигрываем диалог перед показом документа
+        if (GameLogic.Instance != null && dialogues != null && dialogues.Count > 0)
+        {
+            GameLogic.Instance.StartDialogue(currentMicrobe.data, dialogues, () => {
+                // После завершения диалога показываем спецпропуск
+                ToggleSpecialPass(currentMicrobe.data);
+            });
+        }
+        else
+        {
+            // Если диалогов нет, просто показываем спецпропуск
+            ToggleSpecialPass(currentMicrobe.data);
+        }
+    }
+    
+    /// <summary>
+    /// Переключение видимости спецпропуска
+    /// </summary>
+    private void ToggleSpecialPass(MicrobeData microbeData)
+    {
+        specialPassVisible = !specialPassVisible;
+        if (specialPassPanel != null) 
+        {
+            specialPassPanel.SetActive(specialPassVisible);
+            if (specialPassVisible)
+            {
+                LoadSpecialPassData(microbeData);
+            }
         }
         
-        Logger.LogUIAction($"Спецпропуск {(specialPassVisible ? "показан" : "скрыт")}");
+        Logger.LogUIAction($"Специальный пропуск {(specialPassVisible ? "показан" : "скрыт")}");
+    }
+    
+    /// <summary>
+    /// Загрузка данных спецпропуска
+    /// </summary>
+    private void LoadSpecialPassData(MicrobeData microbeData)
+    {
+        if (specialPassTitle != null)
+            specialPassTitle.text = microbeData.specialPassTitle ?? "Специальный документ безопасности";
+            
+        if (specialPassText != null)
+            specialPassText.text = microbeData.specialPassText ?? "Нет данных";
+            
+        if (specialPassSignature != null)
+            specialPassSignature.text = microbeData.specialPassSignature ?? "Нет данных";
+    }
+    
+    /// <summary>
+    /// Проигрывание диалога отсутствия документа
+    /// </summary>
+    private void PlayMissingDocumentDialog(string documentType)
+    {
+        if (currentMicrobe == null || GameLogic.Instance == null) return;
+        
+        List<DialogueLine> missingDialogues = new List<DialogueLine>();
+        
+        switch (documentType)
+        {
+            case "vaccine":
+                // Используем диалоги из данных микроба или стандартные
+                if (currentMicrobe.data.missingVaccineDialogues != null && currentMicrobe.data.missingVaccineDialogues.Count > 0)
+                {
+                    missingDialogues = currentMicrobe.data.missingVaccineDialogues;
+                }
+                else
+                {
+                    missingDialogues.Add(new DialogueLine 
+                    { 
+                        text = "У меня нет справки о вакцинации. Я не проходил вакцинацию.", 
+                        mood = DialogueMood.Neutral 
+                    });
+                }
+                break;
+            case "specialPass":
+                // Используем диалоги из данных микроба или стандартные
+                if (currentMicrobe.data.missingSpecialPassDialogues != null && currentMicrobe.data.missingSpecialPassDialogues.Count > 0)
+                {
+                    missingDialogues = currentMicrobe.data.missingSpecialPassDialogues;
+                }
+                else
+                {
+                    missingDialogues.Add(new DialogueLine 
+                    { 
+                        text = "У меня нет специального пропуска. Я не работаю в защищенных зонах.", 
+                        mood = DialogueMood.Neutral 
+                    });
+                }
+                break;
+        }
+        
+        GameLogic.Instance.StartDialogue(currentMicrobe.data, missingDialogues);
     }
 
     /// <summary>
-    /// Обработка клика на кнопку "Задать вопрос микробу"
+    /// Скрытие документов
     /// </summary>
-    private void OnAskMicrobeButtonClicked()
+    public void HideDocuments()
     {
-        // Игнорируем диалоги микроба при вопросе
-        if (GameLogic.Instance != null)
-        {
-            GameLogic.Instance.HideDialogue();
-            GameLogic.Instance.AskMicrobeQuestion();
-        }
-        
-        Logger.LogUIAction("Запрос вопроса микробу");
+        HideAllDocuments();
     }
 
     /// <summary>
@@ -630,21 +1226,24 @@ public class GameUI : MonoBehaviour
         {
             passportDNA.text = microbe.passportDNA;
         }
-
-        // Показываем поддельные документы всегда
-        if (fakeDocumentIcon != null && microbe.hasForgedDocuments)
+        
+        if (passportBirthDate != null)
         {
-            fakeDocumentIcon.gameObject.SetActive(true);
+            passportBirthDate.text = microbe.passportBirthDate;
+        }
+        
+        if (passportLimbCount != null)
+        {
+            passportLimbCount.text = $"количество лимб: {microbe.passportLimbCount}";
+        }
+        
+        // Добавить отображение наличия мембраны
+        if (passportHasMembrane != null)
+        {
+            passportHasMembrane.text = $"наличие мембраны: {(microbe.passportHasMembrane ? "присутствует" : "отсутствует")}";
         }
 
-        Logger.LogUIAction($"Документы микроба {microbe.microbeName} загружены (скрыты по умолчанию)");
+        Logger.LogUIAction($"Документы микроба {microbe.realName ?? "Unknown"} загружены (скрыты по умолчанию)");
     }
-    #endregion
-
-    #region Properties
-    /// <summary>
-    /// Проверка на паузу
-    /// </summary>
-    public bool IsPaused => isPaused;
     #endregion
 }
